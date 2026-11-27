@@ -151,7 +151,7 @@
   var GROUPS = [['OFF', 'OFFENSE'], ['DEF', 'DEFENSE'], ['ST', 'SPECIAL'], ['ALL', 'ALL']];
   V.roster = function (p) {
     var s = S(), g = p.g || 'OFF', bp = L.byPos(s.user), n = L.roster(s.user).length, mx = L.rosterMax();
-    var h = '<div class="hrow"><h2>ROSTER <span class="dim ' + (n > mx ? 'neg' : '') + '">' + n + '/' + mx + '</span></h2><div><button class="btn sm" data-a="compare">MATCHUP</button> <button class="btn sm" data-a="autodepth">BEST DEPTH</button> <button class="btn sm" data-a="sbsend">TO SCOREBOARD</button></div></div>';
+    var h = '<div class="hrow"><h2>ROSTER <span class="dim ' + (n > mx ? 'neg' : '') + '">' + n + '/' + mx + '</span></h2><div><button class="btn sm" data-a="compare">MATCHUP</button> <button class="btn sm" data-a="autodepth">BEST DEPTH</button> <button class="btn sm" data-a="tab" data-v="dev">DEVELOPMENT</button> <button class="btn sm" data-a="sbsend">TO SCOREBOARD</button></div></div>';
     h += '<button class="btn gold wide" data-a="cpnew">+ CREATE A PLAYER</button>';
     h += '<div class="subtabs">' + GROUPS.map(function (x) { return '<button data-a="rgrp" data-g="' + x[0] + '" class="' + (g === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
     if (g === 'ALL') {
@@ -202,6 +202,7 @@
     var where = t ? L.teamName(p.t) : p.t === 'DC' ? 'DRAFT PROSPECT' + (p.school ? ' &middot; ' + U.esc(p.school) : '') : p.t === 'POOL' ? 'IN THE DRAFT POOL' : 'FREE AGENT';
     var h = '<div class="pc"><div class="pchead" style="--tc:' + (t ? t.c1 : '#333') + '">' + UI.face(p, 86) + '<div><div class="pcn">' + U.esc(p.n) + '</div><div class="dim">' + where + '</div><div class="dim">' + L.POSNAME[p.pos] + (p.num ? ' &middot; #' + p.num : '') + ' &middot; ' + p.age + ' yrs &middot; ' + (p.exp <= 0 ? 'ROOKIE' : p.exp + ' YR EXP') + '</div>' + (p.xf ? '<div class="xf">X-FACTOR: ' + U.esc(p.xf.toUpperCase()) + '</div>' : '') + '</div></div>';
     h += '<div class="pcr"><div><b>' + p.ovr + '</b><span>OVR</span></div><div><b>' + UI.potStr(p) + '</b><span>POT</span></div><div><b>' + p.spd + '</b><span>SPEED</span></div><div><b>' + Math.max(0, L.playerValue(p, s.user)).toFixed(0) + '</b><span>VALUE</span></div></div>';
+    if (t) h += UI.devBlock(p, mine);
     if (p.inj > 0) h += '<div class="warn">Injured: out about ' + p.inj + ' more week' + (p.inj > 1 ? 's' : '') + '.</div>';
     if (p.prog) h += '<div class="dim small">Offseason change: ' + (p.prog > 0 ? '+' : '') + p.prog + ' OVR</div>';
     var yrs = (p.sal || []).map(function (x, i) { return { y: s.season + i, x: x, b: (p.bon || [])[i] || 0 }; }).filter(function (o) { return o.x > 0; });

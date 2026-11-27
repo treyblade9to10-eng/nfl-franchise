@@ -53,6 +53,7 @@
     var s = S(), n = L.roster(s.user).length, space = L.capSpace(s.user), t = L.team(s.user), R = L.ratings(s.user);
     var h = '<div class="hero" style="--tc:' + t.c1 + ';--tc2:' + t.c2 + '">' + UI.logo(s.user, 66) + '<div class="hrec"><div class="hw sm">' + s.season + '</div><div class="hsub">PRESEASON &middot; CUT-DOWN DAY</div></div><div class="hstats"><div><b>' + Math.round(R.ovr) + '</b><span>OVR</span></div><div><b>' + Math.round(R.off) + '</b><span>OFFENSE</span></div><div><b>' + Math.round(R.def) + '</b><span>DEFENSE</span></div><div><b>' + (L.ovrRank().map(function (x) { return x.id; }).indexOf(s.user) + 1) + '</b><span>RANK</span></div></div></div>';
     if (s.fdDone) { h += '<div class="card"><div class="lbl">' + (s.fdDone.type === 'expansion' ? 'EXPANSION' : 'FANTASY') + ' DRAFT RESULTS</div><div class="small">Your team is built. Check the ROSTER tab, make trades, sign free agents, then start the season.</div><button class="btn ghost sm" data-a="fdclose">GOT IT</button></div>'; }
+    h += V.preCard();
     h += '<div class="card"><div class="lbl">GET READY FOR WEEK 1</div>' +
       '<div class="chk ' + (n <= L.ROSTER_MAX && n >= L.ROSTER_MIN ? 'ok' : 'bad') + '">ROSTER: ' + n + ' players (' + L.ROSTER_MIN + '-' + L.ROSTER_MAX + ')</div>' +
       '<div class="chk ' + (space >= 0 ? 'ok' : 'bad') + '">CAP: ' + (space >= 0 ? U.money(space) + ' under' : U.money(-space) + ' OVER') + '</div>' + needLine(s.user);

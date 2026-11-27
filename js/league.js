@@ -193,7 +193,7 @@ var L = (function () {
     CAP0: CAP0, FIRST_SEASON: FIRST_SEASON, GROW: GROW, PICK_YEARS: PICK_YEARS, ROUNDS: ROUNDS, ROSTER_MAX: ROSTER_MAX, ROSTER_MIN: ROSTER_MIN, OFF_MAX: OFF_MAX,
     OFF: OFF, DEF: DEF, ST: ST, ALLPOS: ALLPOS, STARTERS: STARTERS, NEED: NEED, TOP: TOP, POSNAME: POSNAME,
     capFor: capFor, capRatio: capRatio, teamCap: teamCap, minSal: minSal, rookieDeal: rookieDeal,
-    team: team, teamIds: teamIds, player: player, roster: roster, dirty: dirty, mv: mv, payroll: payroll, deadNow: deadNow, capSpace: capSpace, rosterMax: rosterMax,
+    ratingsFrom: ratingsFrom, team: team, teamIds: teamIds, player: player, roster: roster, dirty: dirty, mv: mv, payroll: payroll, deadNow: deadNow, capSpace: capSpace, rosterMax: rosterMax,
     group: group, byPos: byPos, setDepth: setDepth, starters: starters, ratings: ratings, teamRating: teamRating, ovrRank: ovrRank, setStrategies: setStrategies,
     apy: apy, peakAge: peakAge, effRating: effRating, playerValue: playerValue, jj: jj, projSlot: projSlot, pickOverall: pickOverall, pickValue: pickValue, pickLabel: pickLabel, picksOf: picksOf, addPicksForYear: addPicksForYear,
     news: news, blankStats: blankStats, teamName: teamName, shortName: shortName, newLeague: newLeague

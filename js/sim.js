@@ -522,6 +522,6 @@ var Sim = (function () {
   }
   function roman(n) { var v = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1], r = ['M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I'], o = ''; for (var i = 0; i < v.length; i++) while (n >= v[i]) { o += r[i]; n -= v[i]; } return o; }
 
-  return { makeSchedule: makeSchedule, newSeason: newSeason, tradeOpen: tradeOpen, play: play, splitScore: splitScore, record: record, simWeek: simWeek, finishUserGame: finishUserGame, userGame: userGame,
+  return { giveStats: giveStats, driveOut: driveOut, makeSchedule: makeSchedule, newSeason: newSeason, tradeOpen: tradeOpen, play: play, splitScore: splitScore, record: record, simWeek: simWeek, finishUserGame: finishUserGame, userGame: userGame,
     wp: wp, standings: standings, divisions: divisions, seeds: seeds, RNAME: RNAME, roundGames: roundGames, userPlayoffGame: userPlayoffGame, finishPlayoffGame: finishPlayoffGame, simRoundRest: simRoundRest, advanceRound: advanceRound, seedOf: seedOf, roman: roman, lineup: lineup, endWeek: endWeek };
 })();

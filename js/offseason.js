@@ -303,6 +303,10 @@ var Off = (function () {
     if (p.age <= pk - 3) d = U.ri(1, 5) + (p.pot - p.ovr > 12 ? U.ri(0, 3) : 0);
     else if (p.age <= pk) d = U.ri(-1, 3);
     else d = -U.ri(0, 2) - Math.max(0, Math.round((p.age - pk) * 0.7 + U.rnd() * 2)) - (p.pos === 'RB' ? 1 : 0);
+    // development trait: stars grow faster and fall slower
+    var dv = typeof Pre !== 'undefined' ? Pre.dev(p) : 'N';
+    if (d > 0) d += dv === 'XF' ? U.ri(1, 2) : dv === 'SS' ? U.ri(0, 2) : dv === 'S' ? U.ri(0, 1) : -U.ri(0, 1);
+    else if (d < 0 && (dv === 'XF' || dv === 'SS')) d = Math.min(0, d + 1);
     if (p.ovr + d > p.pot && d > 0) d = Math.max(0, p.pot - p.ovr + (U.rnd() < 0.15 ? 2 : 0));
     p.ovr = U.clamp(p.ovr + d, 35, 99); p.pot = Math.max(p.ovr, p.age >= pk ? p.ovr : p.pot - (U.rnd() < 0.3 ? 1 : 0));
     if (p.pos !== 'K' && p.pos !== 'P') p.spd = U.clamp(p.spd - (p.age >= 28 ? U.ri(0, 2) : 0) + (p.age <= 23 ? U.ri(0, 1) : 0), 40, 99);

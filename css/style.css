@@ -465,3 +465,32 @@ label.btn { display: block; text-align: center; }
 .tbt span { font-family: var(--bd); font-weight: 500; font-size: 12px; color: var(--dim); }
 .tbt.gold { background: var(--gold); color: #111; border-bottom-color: #a37f0c; } .tbt.gold span { color: #3a2e07; }
 .how { margin: 12px 0; background: #131922; padding: 4px 12px; } .how summary { font-family: var(--hd); font-weight: 800; letter-spacing: .1em; color: var(--gold); cursor: pointer; padding: 8px 0; } .how .small { padding-bottom: 10px; }
+
+/* ===== v1.6: preseason + development ===== */
+.dv { display: inline-block; font-family: var(--hd); font-weight: 900; font-style: italic; font-size: 11px; letter-spacing: .06em; padding: 1px 5px; vertical-align: 1px; }
+.dvN { background: #3b434f; color: #dfe5ec; } .dvS { background: #2f6fb0; color: #fff; } .dvSS { background: linear-gradient(90deg, #c08a12, var(--gold)); color: #111; } .dvXF { background: linear-gradient(90deg, #ff3d6e, #ff8a3d); color: #fff; }
+.devh .dv { font-size: 14px; padding: 3px 9px; margin-right: 8px; }
+.upr { display: inline-block; background: var(--green); color: #111; font-family: var(--hd); font-weight: 900; font-size: 11px; padding: 1px 5px; letter-spacing: .06em; }
+.devbox { background: #10161e; padding: 10px; margin: 0 0 10px; border-top: 2px solid var(--line2); }
+.devh { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.xpw { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+.xpb { flex: 1; height: 7px; background: #0b0f15; box-shadow: inset 0 0 0 1px var(--line); } .xpb i { display: block; height: 100%; background: linear-gradient(90deg, #2f6fb0, #4aa3ff); }
+.xpb.full i { background: linear-gradient(90deg, #2f7d55, var(--green)); box-shadow: 0 0 8px #3ccf6e88; } .xpb.max i { background: #3b434f; }
+.xpl { font-family: var(--hd); font-weight: 800; font-size: 11.5px; letter-spacing: .05em; color: var(--dim); white-space: nowrap; min-width: 76px; text-align: right; }
+.pregs { display: grid; gap: 6px; }
+.preg { display: flex; align-items: center; gap: 10px; background: #131922; padding: 8px 10px; border-left: 3px solid var(--line2); }
+.preg.nx { border-left-color: var(--gold); } .preg.done { cursor: pointer; }
+.pgw { font-family: var(--hd); font-weight: 800; font-size: 12px; letter-spacing: .1em; color: var(--dim); width: 54px; }
+.pgo { flex: 1; font-family: var(--hd); font-weight: 800; font-size: 17px; text-transform: uppercase; }
+.brk { background: linear-gradient(90deg, #3a2a05, #131922); border-left: 3px solid var(--gold); padding: 10px; margin: 10px 0; font-size: 14px; } .brk b { font-family: var(--hd); font-style: italic; font-weight: 900; color: var(--gold); letter-spacing: .06em; margin-right: 6px; }
+.xpt { margin-left: auto; order: 3; font-family: var(--hd) !important; font-style: normal !important; font-size: 16px !important; color: #4aa3ff; }
+.gr2 { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.gl { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; font-family: var(--hd); font-style: italic; font-weight: 900; font-size: 21px; background: #2a3340; }
+.gAp { background: var(--gold); color: #111; } .gA { background: var(--green); color: #111; } .gB { background: #2f7d55; } .gC { background: #44627a; } .gD { background: #6b4a2a; } .gF { background: #7a2a1f; }
+.gxp { font-family: var(--hd); font-style: italic; font-weight: 900; font-size: 19px; color: #4aa3ff; text-align: center; line-height: 1; } .gxp span { display: block; font-size: 10px; font-style: normal; letter-spacing: .1em; color: var(--dim); }
+.bk { display: inline-block; background: var(--gold); color: #111; font-family: var(--hd); font-weight: 900; font-size: 10.5px; padding: 1px 5px; letter-spacing: .06em; }
+.devtop { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; text-align: center; }
+.devtop > div { background: #131922; padding: 8px 4px; } .devtop b { display: block; font-family: var(--hd); font-style: italic; font-weight: 900; font-size: 26px; } .devtop span { font-family: var(--hd); font-weight: 800; font-size: 11px; letter-spacing: .1em; color: var(--dim); }
+.dvrow { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+.dvl { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.dvr2 { display: flex; flex-direction: column; align-items: center; gap: 5px; }
