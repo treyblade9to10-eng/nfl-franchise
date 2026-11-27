@@ -494,3 +494,7 @@ label.btn { display: block; text-align: center; }
 .dvrow { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
 .dvl { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .dvr2 { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.devset { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 2px 0 8px; }
+.devset span { font-family: var(--hd); font-weight: 800; font-size: 11px; letter-spacing: .1em; color: var(--dim); margin-right: 2px; }
+.devset .dv { clip-path: none; border: 0; cursor: pointer; font-size: 12px; padding: 5px 8px; opacity: .45; }
+.devset .dv.on { opacity: 1; box-shadow: 0 0 0 2px #fff; }

@@ -13,6 +13,7 @@
   // block on the player card (your players)
   UI.devBlock = function (p, mine) {
     var c = Pre.cost(p), h = '<div class="devbox"><div class="devh">' + devTag(p, true) + '<span class="dim small">' + devHint(p) + '</span></div>';
+    h += '<div class="devset"><span>CHANGE DEV</span>' + ['N', 'S', 'SS', 'XF'].map(function (k) { return '<button class="dv dv' + k + (Pre.dev(p) === k ? ' on' : '') + '" data-a="devset" data-id="' + p.id + '" data-k="' + k + '">' + Pre.DEV[k].n + '</button>'; }).join('') + '</div>';
     if (mine) {
       h += xpBar(p);
       if (c && (p.xp || 0) >= c) h += '<button class="btn gold wide" data-a="devup" data-id="' + p.id + '" data-card="1">UPGRADE: ' + p.ovr + ' &rarr; ' + (p.ovr + 1) + ' OVR (' + c + ' XP)</button>';
@@ -87,6 +88,11 @@
     }).join('');
     h += '<div class="dim small" style="margin-top:10px">XP cost goes up with OVR and gets steeper the closer a player is to his potential. NORMAL x1.5, STAR x1.1, SUPERSTAR x0.8, X-FACTOR x0.6. Nobody goes past his potential. Dev traits also change how much players grow each offseason.</div>';
     return h;
+  };
+  A.devset = function (d) {
+    var p = L.player(+d.id); if (!p || !Pre.DEV[d.k] || p.dev === d.k) return;
+    p.dev = d.k; UI.save(); U.toast(p.n + ' is now ' + Pre.DEV[d.k].n + '.');
+    UI.closeModal(); A.player({ id: p.id });
   };
   A.devf = function (d) { UI.go('dev', { f: d.f }); };
   A.devup = function (d) {
