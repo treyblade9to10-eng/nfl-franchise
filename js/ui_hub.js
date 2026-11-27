@@ -30,9 +30,9 @@
       '<button class="btn" data-a="sim" data-n="season">TO PLAYOFFS</button></div>';
     if (s.week < s.deadline) h += '<div class="dim small center">Trade deadline after week ' + s.deadline + '</div>';
     var mine = s.games.filter(function (g) { return g.h === s.user || g.a === s.user; }).slice(-6).reverse();
-    h += '<div class="card"><div class="hrow"><div class="lbl">RECENT GAMES</div><button class="btn ghost sm" data-a="tab" data-v="sched">SCHEDULE</button></div>' + (mine.length ? '<div class="recent">' + mine.map(gameChip).join('') + '</div>' : '<div class="dim small">No games yet.</div>') + '</div>';
-    h += divCard(t.conf, t.div);
-    h += '<div class="card"><div class="lbl">SALARY CAP ' + s.season + '</div>' + UI.capBar(s.user) + '</div>';
+    if (mine.length) h += '<div class="sh"><span>RECENT GAMES</span><button class="shl" data-a="tab" data-v="sched">SCHEDULE</button></div><div class="recent">' + mine.map(gameChip).join('') + '</div>';
+    h += '<div class="duo">' + divTile(t.conf, t.div) + capTile() + '</div>';
+    h += tradeWire(8);
     h += newsList(6);
     return h;
   };
@@ -40,18 +40,33 @@
   function gameCard(hid, aid, label, kind) {
     var s = S(), home = hid === s.user, opp = home ? aid : hid, ot = L.team(opp), ro = L.ratings(opp), me = L.ratings(s.user);
     var win = Math.round(100 / (1 + Math.exp(-((me.ovr - ro.ovr) + (home ? 1.6 : kind === 'sb' ? 0 : -1.6)) / 3.2)));
-    return '<div class="card next"><div class="lbl">' + label + '</div><div class="mu">' + UI.logo(s.user, 48) + '<div class="vs">' + (home ? 'VS' : '@') + '</div>' + UI.logo(opp, 48) + '<div class="mut"><div class="b">' + U.esc(L.teamName(opp)) + '</div><div class="dim">' + UI.rec(ot) + ' &middot; OVR ' + Math.round(ro.ovr) + ' &middot; you win ' + win + '%</div></div></div>' +
+    var mt = L.team(s.user);
+    return '<div class="nextg"><div class="ngl">' + label + '</div><div class="ngm" style="--c1:' + mt.c1 + ';--c2:' + ot.c1 + '"><div class="ngt">' + UI.logo(s.user, 54) + '<b>' + U.esc(L.shortName(s.user)) + '</b><span>' + UI.rec(mt) + '</span></div><div class="ngv">' + (home ? 'VS' : '@') + '<i>' + win + '%</i></div><div class="ngt">' + UI.logo(opp, 54) + '<b>' + U.esc(L.shortName(opp)) + '</b><span>' + UI.rec(ot) + ' &middot; ' + Math.round(ro.ovr) + ' OVR</span></div></div>' +
       '<button class="btn gold big" data-a="play" data-k="' + kind + '">PLAY THE GAME</button>' +
       '<div class="g3"><button class="btn" data-a="simgame" data-k="' + kind + '">SIM IT</button><button class="btn" data-a="setscore" data-k="' + kind + '">ENTER STATS</button><button class="btn" data-a="compare" data-id="' + opp + '">MATCHUP</button></div>' +
-      '<div class="dim small">Played it somewhere else (Madden, Bobble Bowl, in the yard)? ENTER STATS: type the final and/or the stats you know, and the rest gets simmed.</div></div>';
+      '<div class="dim small">Played it somewhere else? ENTER STATS: type what you know, the rest gets simmed.</div></div>';
   }
   V.gameCard = gameCard;
-  function divCard(conf, div) {
+  function divTile(conf, div) {
     var s = S(), list = Sim.divisions(conf)[div];
-    return '<div class="card"><div class="lbl">' + conf + ' ' + div.toUpperCase() + '</div><table class="tbl stand">' + list.map(function (t) {
-      return '<tr class="' + (t.id === s.user ? 'me' : '') + '" data-a="teamv" data-id="' + t.id + '"><td class="tn">' + UI.logo(t.id, 20) + ' ' + U.esc(t.name) + '</td><td>' + UI.rec(t) + '</td><td class="dim">' + (t.pf - t.pa > 0 ? '+' : '') + (t.pf - t.pa) + '</td></tr>';
-    }).join('') + '</table></div>';
+    return '<div class="tile"><div class="tl">' + conf + ' ' + div.toUpperCase() + '</div>' + list.map(function (t, i) {
+      return '<div class="dvr' + (t.id === s.user ? ' me' : '') + '" data-a="teamv" data-id="' + t.id + '"><span class="dvn">' + (i + 1) + '</span>' + UI.logo(t.id, 20) + '<span class="dvt">' + U.esc(L.shortName(t.id)) + '</span><b>' + UI.rec(t) + '</b></div>';
+    }).join('') + '</div>';
   }
+  function capTile() {
+    var s = S(), cap = L.teamCap(s.user), pay = L.payroll(s.user), sp = cap - pay, pct = Math.max(0, Math.min(100, pay / cap * 100));
+    return '<div class="tile cap" data-a="tab" data-v="more"><div class="tl">CAP SPACE ' + s.season + '</div><div class="cbig ' + (sp < 0 ? 'neg' : '') + '">' + (sp < 0 ? '-' : '') + U.money(Math.abs(sp)) + '</div><div class="cring"><i style="width:' + pct.toFixed(1) + '%"></i></div><div class="csub">' + U.money(pay) + ' of ' + U.money(cap) + ' used</div><div class="csub">' + L.roster(s.user).length + ' players &middot; ' + L.picksOf(s.user).filter(function (p) { return p.y === s.season + (s.phase === 'regular' || s.phase === 'playoffs' || s.phase === 'pre' ? 1 : 0); }).length + ' picks next draft</div></div>';
+  }
+  // the league's latest trades as a sideways scroller
+  function tradeWire(n) {
+    var s = S(), list = (s.tradeLog || []).slice(0, n);
+    if (!list.length) return '';
+    return '<div class="sh"><span>TRADE WIRE</span><button class="shl" data-a="lsub" data-s="moves">ALL TRADES</button></div><div class="wire">' + list.map(function (x) {
+      var parts = String(x.txt).split(/\.\s+/).filter(Boolean);
+      return '<div class="wt' + (x.a === s.user || x.b === s.user ? ' you' : '') + '"><div class="wth">' + (x.a ? UI.logo(x.a, 26) + '<span class="wtx">&#8644;</span>' + UI.logo(x.b, 26) : '') + '<span class="wtd">' + U.esc((x.d || '') + ' ' + (x.season !== s.season ? x.season : '')) + '</span></div>' + parts.map(function (p) { return '<div class="wtl">' + U.esc(p.replace(/\.$/, '')) + '</div>'; }).join('') + '</div>';
+    }).join('') + '</div>';
+  }
+  V.tradeWire = tradeWire;
   function gameChip(g) {
     var s = S(), me = g.h === s.user, ms = me ? g.hs : g.as, os = me ? g.as : g.hs, opp = me ? g.a : g.h, r = ms > os ? 'w' : ms < os ? 'l' : 't';
     return '<div class="gchip ' + r + '" data-a="gbox" data-i="' + s.games.indexOf(g) + '">' + UI.logo(opp, 26) + '<div class="gr">' + r.toUpperCase() + '</div><div class="gs">' + ms + '-' + os + '</div>' + (g.live ? '<div class="gp">PLAYED</div>' : g.set ? '<div class="gp">SET</div>' : g.po ? '<div class="gp">' + g.po.split(' ')[0] + '</div>' : '') + '</div>';
@@ -78,7 +93,7 @@
   };
   function newsList(n) {
     var s = S();
-    return '<div class="card"><div class="lbl">LEAGUE NEWS</div>' + (s.news.slice(0, n).map(function (x) { return '<div class="news ' + x.k + '"><span class="nd">' + U.esc(x.d) + '</span> ' + U.esc(x.m) + '</div>'; }).join('') || '<div class="dim">Nothing yet.</div>') + (n < 50 ? '<button class="btn ghost sm" data-a="tab" data-v="news">ALL NEWS</button>' : '') + '</div>';
+    return '<div class="sh"><span>LEAGUE NEWS</span>' + (n < 50 ? '<button class="shl" data-a="tab" data-v="news">ALL NEWS</button>' : '') + '</div><div class="ntl">' + (s.news.slice(0, n).map(function (x) { return '<div class="news ' + x.k + '"><span class="nd">' + U.esc(x.d) + '</span> ' + U.esc(x.m) + '</div>'; }).join('') || '<div class="dim">Nothing yet.</div>') + '</div>';
   }
   V.newsList = newsList;
   V.news = function () { return '<h2>NEWS</h2>' + newsList(160); };
@@ -105,7 +120,7 @@
     else if (d.n === 'deadline') { var g = 0; while (s.phase === 'regular' && s.week < s.deadline && g++ < 30) Sim.simWeek(); }
     else if (d.n === 'season') { var g2 = 0; while (s.phase === 'regular' && g2++ < 30) Sim.simWeek(); }
     var wks = s.week - w0;
-    if (s.phase === 'regular' && Sim.tradeOpen() && wks > 0 && U.rnd() < Math.min(0.5, wks * 0.14)) {
+    if (s.phase === 'regular' && Sim.tradeOpen() && wks > 0 && U.rnd() < Math.min(0.6, wks * 0.22)) {
       var off = Trade.incomingOffer();
       if (off) { UI.st.offer = off; UI.save(); UI.render(); showOffer(off); return; }
     }
@@ -343,8 +358,15 @@
 
   // ---------- more ----------
   V.more = function () {
-    var s = S(), h = '<h2>FRONT OFFICE</h2>';
+    var s = S(), h = '';
     var ln = s.len || 17;
+    h += '<div class="sh"><span>FRONT OFFICE</span></div><div class="tiles">' +
+      '<button class="tbt" data-a="tab" data-v="news"><b>NEWS</b><span>Everything around the league</span></button>' +
+      '<button class="tbt" data-a="tab" data-v="sched"><b>SCHEDULE</b><span>Your games and box scores</span></button>' +
+      '<button class="tbt" data-a="lsub" data-s="moves"><b>TRADES</b><span>Every deal this league made</span></button>' +
+      '<button class="tbt" data-a="sbsend"><b>TO SCOREBOARD</b><span>Send your team to the Scoreboard app</span></button>' +
+      '<label class="tbt"><b>IMPORT STATS</b><span>Scoreboard stat sheet' + ((s.sbImported || []).length ? ' (' + s.sbImported.length + ' done)' : '') + '</span><input type="file" accept=".json,application/json" data-ch="sbfile" hidden></label>' +
+      '<button class="tbt gold" data-a="exit"><b>SAVE &amp; EXIT</b><span>Back to the title screen</span></button></div>';
     h += '<div class="card"><div class="lbl">GAMES PER SEASON</div><div class="seg">' + [6, 10, 14, 17].map(function (n) { return '<button data-a="setlen" data-n="' + n + '" class="' + ((s.lenNext || ln) === n ? 'on' : '') + '">' + n + '</button>'; }).join('') + '</div><div class="dim small">' + (s.phase === 'regular' || s.phase === 'playoffs' ? 'This season is ' + ln + ' games. A change starts next season.' : 'Next season: ' + (s.lenNext || ln) + ' games.') + '</div></div>';
     h += '<div class="card"><div class="lbl">CAP BY YEAR</div><table class="tbl"><tr><th>YEAR</th><th>CAP</th><th>COMMITTED</th><th>ROOM</th></tr>';
     for (var y = 0; y < 5; y++) { var cap = L.teamCap(s.user, y), pay = L.payroll(s.user, y); h += '<tr><td>' + (s.season + y) + '</td><td>' + U.money(cap) + '</td><td>' + U.money(pay) + '</td><td class="' + (pay > cap ? 'neg' : 'pos') + '">' + U.money(cap - pay) + '</td></tr>'; }
@@ -353,10 +375,7 @@
     h += '</div>';
     var dead = (L.team(s.user).dead || []).filter(function (d) { return d.y >= s.season; });
     if (dead.length || L.deadNow(s.user) > 0) h += '<div class="card"><div class="lbl">DEAD MONEY ' + s.season + '</div><div class="lrow"><span class="ln">Old deals + IR (real)</span><b>' + U.money(L.deadNow(s.user) - U.sum(dead.filter(function (d) { return d.y === s.season; }), function (d) { return d.amt; })) + '</b></div>' + dead.map(function (d) { return '<div class="lrow"><span class="ln">' + U.esc(d.n) + ' <span class="dim">' + d.y + '</span></span><b>' + U.money(d.amt) + '</b></div>'; }).join('') + '</div>';
-    h += '<div class="card"><div class="lbl">HOW IT WORKS</div><div class="small">Each week: PLAY your game (you call every play), SIM it, or ENTER STATS if you played it somewhere else (type what you know, the rest gets simmed). Trades close after the deadline. After the Super Bowl: the 7-round NFL Draft, re-sign or franchise-tag your expiring players, 3 days of free agency, then cut-down day (53 players). Hard cap: you have to be under it to start the season. Trades need the other team at 80% or more.</div></div>';
-    h += '<div class="card"><div class="lbl">SEND A TEAM TO SCOREBOARD</div><div class="small">Play a real game with your starters and keep stats in the Scoreboard app. Any team works: open them from the League tab and tap Send to Scoreboard.</div><button class="btn wide" data-a="sbsend">SEND MY TEAM</button></div>';
-    h += '<div class="card"><div class="lbl">IMPORT SCOREBOARD STATS</div><div class="small">Played a real game and kept stats in the Scoreboard app? In Scoreboard, open the game (or season), tap <b>Stat sheet for NFL Rebuilder</b> and save it to Files. Then pick it here and the stats get added to your players.' + ((s.sbImported || []).length ? ' <span class="dim">(' + s.sbImported.length + ' game' + (s.sbImported.length === 1 ? '' : 's') + ' imported so far)</span>' : '') + '</div><label class="btn wide">CHOOSE STAT SHEET<input type="file" accept=".json,application/json" data-ch="sbfile" hidden></label></div>';
-    h += '<div class="row"><button class="btn" data-a="tab" data-v="news">NEWS</button><button class="btn" data-a="tab" data-v="sched">SCHEDULE</button><button class="btn gold" data-a="exit">SAVE &amp; EXIT</button></div>';
+    h += '<details class="how"><summary>HOW IT WORKS</summary><div class="small">Each week: PLAY your game (you call every play), SIM it, or ENTER STATS if you played it somewhere else (type what you know, the rest gets simmed). Trades close after the deadline. After the Super Bowl: the 7-round NFL Draft, re-sign or franchise-tag your expiring players, 3 days of free agency, then cut-down day (53 players). Hard cap: you have to be under it to start the season. Trades need the other team at 80% or more. In Scoreboard, open a game and tap <b>Stat sheet for NFL Rebuilder</b>, save it to Files, then use IMPORT STATS here.</div></details>';
     return h;
   };
   A.fixcap = function () {

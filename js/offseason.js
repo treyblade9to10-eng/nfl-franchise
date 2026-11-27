@@ -149,6 +149,8 @@ var Off = (function () {
     L.teamIds().forEach(function (tid) { if (tid !== s.user) capFix(tid, 2); });
     cpuFillRosters();
     L.setStrategies();
+    Trade.cpuOffseason(4);
+    cpuFillRosters();
   }
   function cutDown(tid, max) {
     var r = L.roster(tid);
@@ -160,7 +162,7 @@ var Off = (function () {
     var n = r.length - max;
     for (var i = 0; i < n && i < cand.length; i++) release(cand[i].id, true);
   }
-  function cutScore(p) { var have = L.roster(p.t).filter(function (q) { return q.pos === p.pos; }).length; return p.ovr + (p.pot - p.ovr) * (p.age <= 24 ? 0.4 : 0) - (have > (L.NEED[p.pos] || 2) ? 6 : 0) + deadIf(p) * 0.6; }
+  function cutScore(p) { var have = L.roster(p.t).filter(function (q) { return q.pos === p.pos; }).length; return p.ovr + (p.pot - p.ovr) * (p.age <= 24 ? 0.4 : 0) - Math.max(0, p.age - 29) * 1.2 - (have > (L.NEED[p.pos] || 2) ? 6 : 0) + deadIf(p) * 0.6; }
   function deadIf(p) { return Math.round(U.sum(p.bon || [], function (x) { return x || 0; }) * 1000) / 1000; }
   function release(pid, quiet) {
     var s = S(), p = L.player(pid); if (!p) return 'No player.';
@@ -259,6 +261,7 @@ var Off = (function () {
     });
     s.dr = { year: year, list: list, i: 0, log: [] };
     s.phase = 'draft'; s.weekLabel = year + ' Draft';
+    L.setStrategies(); Trade.cpuOffseason(3);
     var mine = list.filter(function (x) { return x.h === s.user; });
     L.news('The ' + year + ' NFL Draft is here. You have ' + mine.length + ' pick' + (mine.length === 1 ? '' : 's') + (mine.length ? ', first at #' + mine[0].n : '') + '.', 'you big');
   }
@@ -333,12 +336,28 @@ var Off = (function () {
     if (gone.length) L.news('Retired: ' + gone.slice(0, 8).map(function (p) { return p.n; }).join(', ') + (gone.length > 8 ? ' and more' : '') + '.', '');
     L.teamIds().forEach(function (tid) { var t = L.team(tid); t.dead = (t.dead || []).filter(function (d) { return d.y >= s.season; }); t.tagUsed = false; });
     var fa = freeAgents(); fa.slice(320).forEach(function (p) { delete s.players[p.id]; }); L.dirty();
-    L.teamIds().forEach(function (tid) { if (tid !== s.user) capFix(tid, 4); });
     L.addPicksForYear(s.season + L.PICK_YEARS);
     s.draftOrder = null;
     s.phase = 'resign'; s.weekLabel = 'Re-sign';
+    L.setStrategies();
+    L.teamIds().forEach(function (tid) { if (tid !== s.user) capCasualties(tid); });
+    L.teamIds().forEach(function (tid) { if (tid !== s.user) capFix(tid, 4); });
     expiring().forEach(setAsk);
     L.setStrategies();
+  }
+  // CPU teams cut older players who are paid more than they are worth now,
+  // as long as the dead money is small. Rebuilding teams do it more.
+  function capCasualties(tid) {
+    var t = L.team(tid), reb = t.strat === 'rebuild', bp = L.byPos(tid), star = {}, cut = [];
+    Object.keys(L.STARTERS).forEach(function (pos) { (bp[pos] || []).slice(0, L.STARTERS[pos]).forEach(function (p) { star[p.id] = 1; }); });
+    L.roster(tid).forEach(function (p) {
+      if (p.age < (reb ? 29 : 31) || !p.sal.length || p.pos === 'K' || p.pos === 'P' || p.pos === 'LS') return;
+      var pay = p.sal[0] || 0, dead = deadIf(p), worth = L.apy(p.ovr - Math.max(0, p.age - 30) * 1.5, p.pos);
+      if (dead > pay * 0.6) return; // too expensive to cut
+      var over = pay - worth, starter = star[p.id] && p.ovr >= 80;
+      if ((over > 3 && !starter) || (reb && over > 1.5 && p.age >= 31 && p.ovr < 84) || (!star[p.id] && p.age >= 32 && p.ovr < 78 && U.rnd() < 0.7)) cut.push(p);
+    });
+    cut.slice(0, reb ? 5 : 3).forEach(function (p) { if (p.ovr >= 78) L.news(L.shortName(tid) + ' release ' + p.age + '-year-old ' + p.pos + ' ' + p.n + ' (' + p.ovr + ').', ''); release(p.id, true); });
   }
   function expiring(tid) { var P = S().players, out = []; for (var k in P) if (P[k].expiring && (!tid || P[k].t === tid)) out.push(P[k]); return out.sort(function (a, b) { return b.ovr - a.ovr; }); }
   function setAsk(p) {
@@ -384,7 +403,10 @@ var Off = (function () {
       expiring(tid).forEach(function (p) {
         var ask = p.ask || setAsk(p), v = L.playerValue(p, tid);
         if (!t.tagUsed && p.ovr >= 86 && p.age <= 30 && L.capSpace(tid) > tagAmount(p.pos) + 6 && U.rnd() < 0.6) { resign(p.id, true); return; }
-        var good = p.ovr >= 80 && p.age <= 31, buf = good ? 0.5 : 4;
+        var good = p.ovr >= 80 && p.age <= 31, buf = good ? 0.5 : 4, reb = t.strat === 'rebuild';
+        // older players: only the really good ones get a new deal (and rebuilders pass even more)
+        var oldBar = p.age >= 34 ? 88 : p.age >= 32 ? 84 : p.age >= 30 ? (reb ? 82 : 76) : 0;
+        if (p.ovr < oldBar || (reb && p.age >= 32 && U.rnd() < 0.5)) { letGo(p.id); return; }
         // teams fight to keep their good players: restructure big deals to make room
         if (good && L.capSpace(tid) < ask.amt + buf) {
           L.roster(tid).filter(function (x) { return x.id !== p.id && canRestructure(x); }).sort(function (x, y) { return (y.sal[0] || 0) - (x.sal[0] || 0); }).slice(0, 3)
@@ -434,6 +456,7 @@ var Off = (function () {
   function nextFaDay() {
     var s = S();
     cpuFaDay();
+    Trade.cpuOffseason(2);
     s.faDay++;
     if (s.faDay > 3) { preseason(); L.news('Free agency is winding down. Time for cut-down day.', 'big'); }
   }

@@ -60,8 +60,8 @@
     if (n < L.ROSTER_MIN) h += '<button class="btn wide" data-a="autofill">SIGN CHEAP PLAYERS TO ' + L.ROSTER_MIN + '</button>';
     if (space < 0) h += '<button class="btn wide" data-a="fixcap">FIX MY CAP (RESTRUCTURE, THEN CUT)</button>';
     h += '<button class="btn gold big" data-a="startseason">START THE ' + s.season + ' SEASON</button></div>';
-    h += '<div class="row"><button class="btn" data-a="tab" data-v="roster">ROSTER</button><button class="btn" data-a="tab" data-v="trade">TRADE</button><button class="btn" data-a="lsub" data-s="fa">FREE AGENTS</button></div>';
-    h += '<div class="card"><div class="lbl">SALARY CAP ' + s.season + '</div>' + UI.capBar(s.user) + '</div>';
+    h += '<button class="btn wide" data-a="lsub" data-s="fa">SHOP FREE AGENTS</button>';
+    h += V.tradeWire(8);
     h += V.newsList(6);
     return h;
   };

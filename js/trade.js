@@ -45,7 +45,7 @@ var Trade = (function () {
     tr.bpk.forEach(function (id) { pk(id).h = tr.a; });
     [tr.a, tr.b].forEach(function (tid) { var t = L.team(tid); if (t.depth) Object.keys(t.depth).forEach(function (k) { t.depth[k] = t.depth[k].filter(function (x) { var p = L.player(x); return p && p.t === tid; }); }); });
     var desc = describe(tr);
-    s.tradeLog.unshift({ season: s.season, d: s.weekLabel, txt: desc });
+    s.tradeLog.unshift({ season: s.season, d: s.weekLabel, txt: desc, a: tr.a, b: tr.b });
     if (s.tradeLog.length > 120) s.tradeLog.length = 120;
     L.news('TRADE: ' + desc, (tr.a === s.user || tr.b === s.user) ? 'you' : 'trade');
   }
@@ -118,24 +118,58 @@ var Trade = (function () {
     return evaluate(tr).ok;
   }
 
-  function cpuWeekly() { for (var k = 0; k < 2; k++) if (U.rnd() < 0.35) cpuTry(); }
-  function cpuTry() {
-    var s = S(), ids = L.teamIds().filter(function (id) { return id !== s.user; });
-    var sellers = ids.filter(function (id) { return L.team(id).strat === 'rebuild'; }), buyers = ids.filter(function (id) { return L.team(id).strat === 'contend'; });
-    if (!sellers.length || !buyers.length) return;
-    var sel = U.pick(sellers), vets = L.roster(sel).filter(function (p) { return p.age >= 27 && p.ovr >= 78 && p.pos !== 'K' && p.pos !== 'P'; });
-    if (!vets.length) return;
-    var v = U.pick(vets), tries = U.shuffle(buyers.slice()).slice(0, 5);
-    for (var i = 0; i < tries.length; i++) {
-      var tr = buildOffer(sel, tries[i], [v.id], []);
+  // ---------- CPU-to-CPU trades ----------
+  // Rebuilding teams sell their older players. Contenders buy, and also fill
+  // holes in their starting lineup. Runs every week before the deadline and a
+  // few times in the offseason (draft, free agency, preseason).
+  function cpuWeekly() { var n = 0; for (var k = 0; k < 6; k++) if (U.rnd() < 0.5 && cpuTry()) n++; return n; }
+  function cpuOffseason(times) { var n = 0; for (var k = 0; k < (times || 4); k++) if (cpuTry() && ++n >= 4) break; return n; }
+  function cpuIds() { var s = S(); return L.teamIds().filter(function (id) { return id !== s.user; }); }
+  function sellable(p) { return p.pos !== 'K' && p.pos !== 'P' && p.pos !== 'LS' && p.traded !== S().season && !(p.inj > 4); }
+  function cpuTry() { return U.rnd() < 0.65 ? cpuSell() : cpuFill(); }
+  // a rebuilding team shops a veteran to contenders
+  function cpuSell() {
+    var ids = cpuIds(), sellers = ids.filter(function (id) { return L.team(id).strat === 'rebuild'; }), buyers = ids.filter(function (id) { return L.team(id).strat === 'contend'; });
+    if (!sellers.length || !buyers.length) return false;
+    var sel = U.pick(sellers), vets = L.roster(sel).filter(function (p) { return sellable(p) && p.age >= 27 && p.ovr >= 72; });
+    if (!vets.length) return false;
+    // the older he is, the more they want him gone
+    vets.sort(function (a, b) { return (b.age * 2 + b.ovr * 0.3 + U.rnd() * 6) - (a.age * 2 + a.ovr * 0.3 + U.rnd() * 6); });
+    return shop(sel, vets[0], U.shuffle(buyers.slice()).slice(0, 7));
+  }
+  // a contender with a weak starter goes looking for an upgrade on any team
+  function cpuFill() {
+    var ids = cpuIds(), buyers = ids.filter(function (id) { return L.team(id).strat === 'contend'; });
+    if (!buyers.length) return false;
+    var buy = U.pick(buyers), bp = L.byPos(buy), holes = [];
+    Object.keys(L.STARTERS).forEach(function (pos) {
+      if (pos === 'K' || pos === 'P') return;
+      var list = bp[pos] || [], worst = list[L.STARTERS[pos] - 1];
+      var score = worst ? 80 - worst.ovr + Math.max(0, worst.age - 31) * 2 : 30;
+      if (score > 4) holes.push({ pos: pos, bar: worst ? worst.ovr + 3 : 65, s: score });
+    });
+    if (!holes.length) return false;
+    holes.sort(function (a, b) { return b.s - a.s; });
+    var h = holes[U.ri(0, Math.min(2, holes.length - 1))], cands = [];
+    ids.forEach(function (id) { if (id === buy) return; var t = L.team(id), mine = (L.byPos(id)[h.pos] || []);
+      mine.forEach(function (p, i) { if (!sellable(p) || p.ovr < h.bar) return; // rebuilders sell anyone; contenders only spare backups
+        if (t.strat === 'contend' && i < L.STARTERS[h.pos]) return; cands.push(p); }); });
+    if (!cands.length) return false;
+    var tgt = U.pick(cands.sort(function (a, b) { return b.ovr - a.ovr; }).slice(0, 4));
+    return shop(tgt.t, tgt, [buy]);
+  }
+  function shop(sel, v, buyers) {
+    for (var i = 0; i < buyers.length; i++) {
+      var tr = buildOffer(sel, buyers[i], [v.id], []);
       if (!tr) continue;
-      // seller (rebuilding) has to like it too: the buyer adds more until it does
+      // the seller has to like it too: the buyer adds more until it does
       var rev = { a: tr.b, b: tr.a, ap: tr.bp.slice(), bp: tr.ap.slice(), apk: tr.bpk.slice(), bpk: tr.apk.slice() };
       if (!evaluate(rev).ok && !whatTheyWant(rev)) continue;
-      var fin = { a: sel, b: tries[i], ap: rev.bp, bp: rev.ap, apk: rev.bpk, bpk: rev.apk };
+      var fin = { a: sel, b: buyers[i], ap: rev.bp, bp: rev.ap, apk: rev.bpk, bpk: rev.apk };
       if (validate(fin).length || evaluate(fin).pct < 55) continue;
-      execute(fin); return;
+      execute(fin); return true;
     }
+    return false;
   }
   function incomingOffer() {
     var s = S(); if (!Sim.tradeOpen()) return null;
@@ -144,5 +178,5 @@ var Trade = (function () {
     var p = U.pick(mine), offs = offersFor([p.id], []);
     return offs[0] || null;
   }
-  return { validate: validate, evaluate: evaluate, execute: execute, describe: describe, offersFor: offersFor, whatTheyWant: whatTheyWant, cpuWeekly: cpuWeekly, incomingOffer: incomingOffer, pk: pk, salOf: salOf, buildOffer: buildOffer };
+  return { validate: validate, evaluate: evaluate, execute: execute, describe: describe, offersFor: offersFor, whatTheyWant: whatTheyWant, cpuWeekly: cpuWeekly, cpuOffseason: cpuOffseason, incomingOffer: incomingOffer, pk: pk, salOf: salOf, buildOffer: buildOffer };
 })();
