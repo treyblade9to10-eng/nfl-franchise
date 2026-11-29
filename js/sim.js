@@ -339,6 +339,7 @@ var Sim = (function () {
         if (ln) for (var k in ln) if (k !== 'id' && k !== 't') st[k] = (st[k] || 0) + ln[k];
       });
     });
+    if (typeof Pre !== 'undefined' && Pre.gameXP) Pre.gameXP(g, started); // your players: stats -> points -> XP
   }
   function leaders(g) {
     var b = g.box, out = {};
@@ -355,6 +356,7 @@ var Sim = (function () {
   function compact(g, wk, full) {
     var c = { h: g.h, a: g.a, hs: g.hs, as: g.as, ot: g.ot, w: wk, q: g.q, ld: leaders(g), live: g.live || false, set: g.set || false, po: g.po || null };
     if (g.fx) c.fx = true;
+    if (g.xp) c.xp = g.xp;
     if (full) { c.box = g.box; c.tm = g.tm; if (g.pbp) c.pbp = g.pbp.slice(-80); }
     return c;
   }

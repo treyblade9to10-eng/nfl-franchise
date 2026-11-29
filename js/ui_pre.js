@@ -17,7 +17,7 @@
     if (mine) {
       h += xpBar(p);
       if (c && (p.xp || 0) >= c) h += '<button class="btn gold wide" data-a="devup" data-id="' + p.id + '" data-card="1">UPGRADE: ' + p.ovr + ' &rarr; ' + (p.ovr + 1) + ' OVR (' + c + ' XP)</button>';
-      else if (c) h += '<div class="dim small">Earns XP in preseason games. Next +1 OVR costs ' + c + ' XP.</div>';
+      else if (c) h += '<div class="dim small">Earns XP every game (1 fantasy point = 1 XP) plus preseason grades. Next +1 OVR costs ' + c + ' XP.</div>';
     }
     return h + '</div>';
   };
@@ -80,7 +80,7 @@
     var h = '<h2>DEVELOPMENT</h2><div class="devtop"><div><b>' + nReady + '</b><span>READY</span></div><div><b>' + bank + '</b><span>XP TO SPEND</span></div><div><b>' + all.filter(function (q) { return Pre.dev(q) === 'XF' || Pre.dev(q) === 'SS'; }).length + '</b><span>SS + XF</span></div></div>';
     h += '<div class="seg">' + [['ready', 'READY'], ['grow', 'CAN GROW'], ['stars', 'STAR+'], ['all', 'ALL']].map(function (x) { return '<button data-a="devf" data-f="' + x[0] + '" class="' + (f === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
     if (s.phase === 'pre' && Pre.nextGame() != null) h += '<button class="btn wide" data-a="tab" data-v="home">PRESEASON GAMES LEFT: ' + (Pre.GAMES - Pre.nextGame()) + '</button>';
-    if (!list.length) h += '<div class="card dim">' + (f === 'ready' ? 'Nobody has enough XP yet. Play preseason games to earn it.' : 'Nobody here.') + '</div>';
+    if (!list.length) h += '<div class="card dim">' + (f === 'ready' ? 'Nobody has enough XP yet. Every game earns it: 1 fantasy point = 1 XP.' : 'Nobody here.') + '</div>';
     h += list.map(function (q) {
       var c = Pre.cost(q);
       return '<div class="dvrow"><div class="dvl" data-a="player" data-id="' + q.id + '">' + UI.face(q, 38) + '<div class="pmain"><div class="pname">' + U.esc(q.n) + ' ' + devTag(q) + '</div><div class="psub"><b class="pp">' + q.pos + '</b> &middot; ' + q.age + 'y &middot; POT ' + q.pot + (q.ups ? ' &middot; <span class="pos">+' + q.ups + ' upgraded</span>' : '') + '</div>' + xpBar(q) + '</div></div>' +

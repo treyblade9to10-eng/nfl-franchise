@@ -145,5 +145,32 @@ var Pre = (function () {
     else { if (g('car')) out.push(g('car') + '-' + g('ry') + ' rush'); if (g('rec') || g('tgt')) out.push(g('rec') + '-' + g('rcy') + ' rec'); var td = g('rtd') + g('rctd'); if (td) out.push(td + ' TD'); if (g('fum')) out.push(g('fum') + ' FUM'); if (!out.length) out.push('no touches'); }
     return out.join(', ');
   }
-  return { DEV: DEV, dev: dev, devName: devName, cost: cost, ready: ready, upgrade: upgrade, ensure: ensure, nextGame: nextGame, play: play, letter: letter, UNAME: UNAME, GAMES: GAMES };
+  // ---------- regular season + playoff XP: 1 fantasy point = 1 XP ----------
+  // PPR offense, IDP defense, kicker points. Linemen (who have no stat line) get
+  // points from the offense they blocked for: 1 per 30 yards, -1 per sack allowed.
+  var OL = { OT: 1, G: 1, C: 1 };
+  function points(p, l, tm) {
+    var g = function (k) { return (l && l[k]) || 0; }, pos = p.pos;
+    if (OL[pos]) return tm ? Math.max(0, ((tm.py || 0) + (tm.ry || 0)) / 30 - (tm.sk || 0)) : 0;
+    if (pos === 'K') return g('fgm') * 3 + g('xpm') - (g('fga') - g('fgm'));
+    if (pos === 'P') return g('punts');
+    var pts = g('py') * 0.04 + g('ptd') * 4 - g('int') * 2 + g('ry') * 0.1 + g('rtd') * 6 + g('rec') + g('rcy') * 0.1 + g('rctd') * 6 - g('fum') * 2;
+    pts += g('tkl') + g('sk') * 4 + g('dint') * 6 + g('ff') * 3;
+    return pts;
+  }
+  // called once when one of your games is recorded; stores g.xp = {pid: xp}
+  function gameXP(g, started) {
+    var s = S(), side = g.h === s.user ? 'h' : g.a === s.user ? 'a' : null; if (!side || g.xp) return null;
+    var tm = g.tm && g.tm[side], out = {}, ids = {};
+    Object.keys(g.box || {}).forEach(function (id) { if (g.box[id].t === s.user) ids[id] = 1; });
+    L.roster(s.user).forEach(function (p) { if (OL[p.pos] && started[p.id]) ids[p.id] = 1; });
+    Object.keys(ids).forEach(function (id) {
+      var p = L.player(+id); if (!p || p.t !== s.user) return;
+      var xp = Math.max(0, Math.round(points(p, g.box[id], tm))); if (!xp) return;
+      p.xp = (p.xp || 0) + xp; out[id] = xp;
+    });
+    g.xp = out;
+    return out;
+  }
+  return { DEV: DEV, dev: dev, devName: devName, cost: cost, ready: ready, upgrade: upgrade, ensure: ensure, nextGame: nextGame, play: play, letter: letter, UNAME: UNAME, GAMES: GAMES, points: points, gameXP: gameXP };
 })();

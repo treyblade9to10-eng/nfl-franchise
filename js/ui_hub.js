@@ -131,7 +131,7 @@
     if (d.k === 'reg') { var m = Sim.userGame(); if (!m) return; Sim.finishUserGame(Sim.play(m[0], m[1])); var g = s.games.filter(function (x) { return x.h === s.user || x.a === s.user; }).pop(); UI.save(); UI.render(); if (g) resultToast(g); }
     else { var pg = Sim.userPlayoffGame(); if (!pg) return; var r = Sim.play(pg.h, pg.a, { playoff: true, neutral: pg.neutral }); Sim.finishPlayoffGame(pg, r); UI.save(); UI.render(); resultToast(r); }
   };
-  function resultToast(g) { var s = S(), me = g.h === s.user, ms = me ? g.hs : g.as, os = me ? g.as : g.hs; U.toast((ms > os ? 'WIN ' : ms < os ? 'LOSS ' : 'TIE ') + ms + '-' + os + ' vs ' + L.shortName(me ? g.a : g.h)); }
+  function resultToast(g) { var s = S(), me = g.h === s.user, ms = me ? g.hs : g.as, os = me ? g.as : g.hs; var xp = 0; if (g.xp) for (var k in g.xp) xp += g.xp[k]; U.toast((ms > os ? 'WIN ' : ms < os ? 'LOSS ' : 'TIE ') + ms + '-' + os + ' vs ' + L.shortName(me ? g.a : g.h) + (xp ? ' · +' + xp + ' XP' : '')); }
   // ENTER STATS (score + known player stats) lives in ui_cap.js
   UI.resultToast = resultToast;
   function showOffer(tr) {
