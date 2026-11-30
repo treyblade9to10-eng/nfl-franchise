@@ -2,7 +2,7 @@
 var UI = (function () {
   var A = {}, V = {};
   var st = { view: 'title', p: {} };
-  var SLOTS = 3, KEY = 'nflr_slot_';
+  var SLOTS = 10, KEY = 'nflr_slot_';
   function S() { return G.S; }
 
   // ---------- saves ----------
@@ -12,7 +12,7 @@ var UI = (function () {
   var META = 'nflr_meta_', saveTimer = null;
   function meta(s) {
     var t = s.teams[s.user];
-    return { team: t.city + ' ' + t.name, id: s.user, logo: t.logo, c1: t.c1, c2: t.c2, season: s.season, rec: t.w + '-' + t.l + (t.t ? '-' + t.t : ''), phase: s.phase, mode: s.mode, titles: s.history.filter(function (h) { return h.champ === s.user; }).length };
+    return { nm: s.name || '', team: t.city + ' ' + t.name, id: s.user, logo: t.logo, c1: t.c1, c2: t.c2, season: s.season, rec: t.w + '-' + t.l + (t.t ? '-' + t.t : ''), phase: s.phase, mode: s.mode, titles: s.history.filter(function (h) { return h.champ === s.user; }).length };
   }
   function saveNow() {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
@@ -114,13 +114,16 @@ var UI = (function () {
   // ---------- title ----------
   V.title = function () {
     var h = '<div class="title"><div class="brand"><img class="applogo" src="icons/icon-192.png?v=1" width="120" height="120" alt=""><div class="b1">NFL</div><div class="b2">REBUILDER</div><div class="b3">REAL ROSTERS &middot; MADDEN RATINGS &middot; REAL CONTRACTS &middot; $301.2M CAP</div></div><div class="slots">';
+    var empties = [], used = 0;
+    var empty = [];
     for (var i = 1; i <= SLOTS; i++) {
       var info = slotInfo(i);
       if (info) {
-        h += '<div class="slot"><div class="slotl">' + (info.logo ? '<img class="logo" src="' + info.logo + '" width="46" height="46">' : badge(info.id, info.c1, info.c2, 46)) + '<div><div class="sn">SLOT ' + i + '</div><div class="st">' + U.esc(info.team) + '</div><div class="ss">' + info.season + ' &middot; ' + info.rec + (info.titles ? ' &middot; ' + info.titles + ' RING' + (info.titles > 1 ? 'S' : '') : '') + '</div></div></div>' +
-          '<div class="slotb"><button class="btn gold" data-a="load" data-slot="' + i + '">CONTINUE</button><button class="btn ghost sm" data-a="delslot" data-slot="' + i + '">DELETE</button></div></div>';
-      } else h += '<div class="slot empty"><div class="sn">SLOT ' + i + '</div><div class="st dim">Empty</div><button class="btn" data-a="newgame" data-slot="' + i + '">NEW GAME</button></div>';
+        h += '<div class="slot"><div class="slotl">' + (info.logo ? '<img class="logo" src="' + info.logo + '" width="46" height="46">' : badge(info.id, info.c1, info.c2, 46)) + '<div><div class="sn">SLOT ' + i + (info.nm ? ' &middot; ' + U.esc(info.team) : '') + '</div><div class="st">' + U.esc(info.nm || info.team) + '</div><div class="ss">' + info.season + ' &middot; ' + info.rec + (info.titles ? ' &middot; ' + info.titles + ' RING' + (info.titles > 1 ? 'S' : '') : '') + '</div></div></div>' +
+          '<div class="slotb"><button class="btn gold" data-a="load" data-slot="' + i + '">CONTINUE</button><button class="btn ghost sm" data-a="renslot" data-slot="' + i + '">RENAME</button><button class="btn ghost sm" data-a="delslot" data-slot="' + i + '">DELETE</button></div></div>';
+      } else empty.push(i);
     }
+    if (empty.length) h += '<div class="slotnew">' + empty.map(function (i) { return '<button class="btn" data-a="newgame" data-slot="' + i + '"><span class="dim">SLOT ' + i + '</span> NEW GAME</button>'; }).join('') + '</div>';
     h += '</div><div class="foot dim">Ratings: Madden 27 (EA, Nov 4 2026). Contracts and dead money: OverTheCap. Rosters and headshots: ESPN. The 2027 draft has real top prospects (our own ratings). Later draft classes and extra free agents are made-up players. Fan-made, not affiliated with the NFL or EA.</div></div>';
     return h;
   };
@@ -128,6 +131,21 @@ var UI = (function () {
   A.delslot = function (d) { modal('<h3>DELETE SLOT ' + d.slot + '?</h3><p>This erases that save for good.</p><div class="row"><button class="btn red" data-a="delyes" data-slot="' + d.slot + '">DELETE</button><button class="btn ghost" data-a="close">CANCEL</button></div>'); };
   A.delyes = function (d) { localStorage.removeItem(KEY + d.slot); localStorage.removeItem(META + d.slot); closeModal(); render(); };
   A.close = closeModal;
+  A.renslot = function (d) {
+    var info = slotInfo(+d.slot) || {};
+    modal('<h3>RENAME SLOT ' + d.slot + '</h3><p class="dim">Give this save a name you\'ll recognize, like "Bears rebuild" or "Fantasy draft #2".</p><input id="slotnm" type="text" maxlength="28" placeholder="' + U.esc(info.team || 'Save name') + '" value="' + U.esc(info.nm || '') + '"><div class="row"><button class="btn gold" data-a="renyes" data-slot="' + d.slot + '">SAVE NAME</button><button class="btn ghost" data-a="close">CANCEL</button></div>');
+    var el = document.getElementById('slotnm'); if (el) { el.focus(); el.select(); }
+  };
+  A.renyes = function (d) {
+    var el = document.getElementById('slotnm'), nm = el ? el.value.replace(/\s+/g, ' ').trim().slice(0, 28) : '', slot = +d.slot;
+    var s = load(slot); if (!s) { U.toast('That save is broken.'); return; }
+    s.name = nm;
+    try {
+      localStorage.setItem(KEY + slot, 'z' + LZString.compressToUTF16(JSON.stringify(s)));
+      localStorage.setItem(META + slot, JSON.stringify(meta(s)));
+    } catch (e) { U.toast('Could not save (phone storage is full).'); return; }
+    closeModal(); render(); U.toast(nm ? 'Renamed to ' + nm + '.' : 'Name cleared.');
+  };
   A.newgame = function (d) { G.S = null; go('newgame', { slot: +d.slot, step: 'mode', len: 17 }); };
 
   // ---------- new game ----------

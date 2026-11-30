@@ -127,6 +127,10 @@ input[type=range] { width: 100%; accent-color: var(--gold); margin: 8px 0 14px; 
 .slot.empty { border-left-color: var(--line2); }
 .slotl { display: flex; align-items: center; gap: 12px; }
 .slotb { display: flex; gap: 6px; }
+.slotnew { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.slotnew .btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; text-align: left; }
+.slotnew .btn .dim { font-size: 11px; }
+.slot .st { overflow-wrap: anywhere; }
 .sn { font-family: var(--hd); font-weight: 800; font-size: 12px; letter-spacing: .14em; color: var(--gold); }
 .st { font-family: var(--hd); font-style: italic; font-weight: 900; font-size: 22px; text-transform: uppercase; }
 .ss { font-size: 13px; color: var(--dim); }
