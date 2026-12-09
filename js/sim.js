@@ -438,12 +438,44 @@ var Sim = (function () {
     return null;
   }
   // take back a simmed game of yours this season: undo the result + stats, then it becomes a make-up game
+  // any game of your teams this season: regular-season games while the regular season is on
+  // (played, simmed, typed or make-up), playoff games from the round you are in
+  function poGameOf(g) { var po = S().po; return po && po.games.filter(function (x) { return x.done && x.r === po.r && x.h === g.h && x.a === g.a; })[0]; }
   function canUndo(i) {
     var s = S(), g = s.games[i];
-    return !!g && s.phase === 'regular' && !g.po && !g.live && (L.isUser(g.h) || L.isUser(g.a)) && i >= 0;
+    if (!g || i < 0 || !(L.isUser(g.h) || L.isUser(g.a))) return false;
+    if (g.po) return s.phase === 'playoffs' && !!poGameOf(g);
+    return s.phase === 'regular';
+  }
+  function undoStats(g, po) {
+    var box = g.box || {}, gp = g.gp, key = po ? 'pst' : 'st';
+    [g.h, g.a].forEach(function (tid) {
+      var st = L.starters(tid), started = {};
+      Object.keys(st).forEach(function (pos) { st[pos].forEach(function (x) { if (x.p) started[x.p.id] = 1; }); });
+      L.roster(tid).forEach(function (p) {
+        var s2 = p[key]; if (!s2) return;
+        var played = gp ? gp.indexOf(p.id) >= 0 : (box[p.id] || (s2.g > 0 && !(p.inj > 0)));
+        if (played && s2.g > 0) { s2.g--; if ((gp ? (g.gs || []).indexOf(p.id) >= 0 : started[p.id]) && s2.gs > 0) s2.gs--; }
+      });
+    });
+    Object.keys(box).forEach(function (id) {
+      var p = L.player(+id), ln = box[id]; if (!p || !p[key]) return;
+      for (var k in ln) if (k !== 'id' && k !== 't' && typeof ln[k] === 'number') p[key][k] = Math.max(0, (p[key][k] || 0) - ln[k]);
+    });
+    if (g.xp) Object.keys(g.xp).forEach(function (id) { var p = L.player(+id); if (p) p.xp = Math.max(0, (p.xp || 0) - g.xp[id]); });
   }
   function undoGame(i) {
-    var s = S(), g = s.games[i]; if (!canUndo(i)) return 'Only regular-season games of your teams can be taken back.';
+    var s = S(), g = s.games[i]; if (!canUndo(i)) return s.phase === 'playoffs' ? 'Playoff games can only be taken back during their own round.' : 'That game can\'t be taken back right now.';
+    if (g.po) {
+      var pg = poGameOf(g), loser = g.hs > g.as ? g.a : g.h;
+      undoStats(g, true);
+      pg.done = false; delete pg.hs; delete pg.as; delete pg.ot; delete pg.live; delete pg.set;
+      ['AFC', 'NFC'].forEach(function (cf) { if (s.po.seeds[cf].indexOf(loser) >= 0 && s.po.alive[cf].indexOf(loser) < 0) s.po.alive[cf].push(loser); });
+      if (pg.r === 3) { s.po.champ = null; s.po.runner = null; }
+      s.games.splice(i, 1);
+      L.news('Playoff game taken back: ' + L.shortName(g.a) + ' at ' + L.shortName(g.h) + ' will be played again.', 'you');
+      return null;
+    }
     var th = L.team(g.h), ta = L.team(g.a), sameDiv = th.conf === ta.conf && th.div === ta.div, sameConf = th.conf === ta.conf;
     th.pf -= g.hs; th.pa -= g.as; ta.pf -= g.as; ta.pa -= g.hs;
     function drop(t, ch) { var j = t.last.lastIndexOf(ch); if (j >= 0) t.last.splice(j, 1); }
@@ -454,24 +486,11 @@ var Sim = (function () {
       if (sameDiv) { w.dw--; l.dl--; }
       if (sameConf) { w.cw--; l.cl--; }
     }
-    // player stats: subtract the box score; games played from the saved list (older games: best guess)
-    var box = g.box || {}, gp = g.gp;
-    [g.h, g.a].forEach(function (tid) {
-      var st = L.starters(tid), started = {};
-      Object.keys(st).forEach(function (pos) { st[pos].forEach(function (x) { if (x.p) started[x.p.id] = 1; }); });
-      L.roster(tid).forEach(function (p) {
-        var s2 = p.st; if (!s2) return;
-        var played = gp ? gp.indexOf(p.id) >= 0 : (box[p.id] || (s2.g > 0 && !(p.inj > 0)));
-        if (played && s2.g > 0) { s2.g--; if ((gp ? (g.gs || []).indexOf(p.id) >= 0 : started[p.id]) && s2.gs > 0) s2.gs--; }
-      });
-    });
-    Object.keys(box).forEach(function (id) {
-      var p = L.player(+id), ln = box[id]; if (!p || !p.st) return;
-      for (var k in ln) if (k !== 'id' && k !== 't' && typeof ln[k] === 'number') p.st[k] = Math.max(0, (p.st[k] || 0) - ln[k]);
-    });
-    if (g.xp) Object.keys(g.xp).forEach(function (id) { var p = L.player(+id); if (p) p.xp = Math.max(0, (p.xp || 0) - g.xp[id]); });
+    undoStats(g, false);
     s.games.splice(i, 1);
-    (s.makeup = s.makeup || []).push({ h: g.h, a: g.a, w: g.w, y: s.season });
+    var dk = wkDone(), key = gkey([g.h, g.a]);
+    if (g.w === s.week + 1 && dk[key]) delete dk[key]; // still this week: it just goes back to unplayed
+    else (s.makeup = s.makeup || []).push({ h: g.h, a: g.a, w: g.w, y: s.season });
     L.news('Game taken back: ' + L.shortName(g.a) + ' at ' + L.shortName(g.h) + ' (week ' + g.w + ') will be played again.', 'you');
     return null;
   }
@@ -525,9 +544,9 @@ var Sim = (function () {
   function userPlayoffGame() { var s = S(); return roundGames().filter(function (g) { return !g.done && (g.h === s.user || g.a === s.user); })[0] || null; }
   function finishPlayoffGame(pg, g) {
     pg.done = true; pg.hs = g.hs; pg.as = g.as; pg.ot = g.ot; pg.live = g.live; pg.set = g.set;
-    applyBox(g, true);
+    var gpl = applyBox(g, true);
     var s = S(), mine = g.h === s.user || g.a === s.user || (L.ctrl().length <= 6 && (L.isUser(g.h) || L.isUser(g.a)));
-    var c = compact(g, 'PO', mine); c.po = RNAME[pg.r]; s.games.push(c);
+    var c = compact(g, 'PO', mine); c.po = RNAME[pg.r]; c.r = pg.r; if (mine && gpl) { c.gp = gpl.gp; c.gs = gpl.gs; } s.games.push(c);
     var loser = g.hs > g.as ? g.a : g.h;
     ['AFC', 'NFC'].forEach(function (cf) { var i = s.po.alive[cf].indexOf(loser); if (i >= 0) s.po.alive[cf].splice(i, 1); });
     if (pg.r === 3) { s.po.champ = g.hs > g.as ? g.h : g.a; s.po.runner = loser; }

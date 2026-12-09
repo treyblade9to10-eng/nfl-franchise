@@ -161,7 +161,7 @@
     }
     if (g.pbp && g.pbp.length) h += '<details class="pbpd"><summary>PLAY-BY-PLAY</summary><div class="pbp">' + g.pbp.slice(-60).map(function (e) { return '<div class="pl k-' + e[3] + '"><span class="pc">' + (e[0] <= 4 ? 'Q' + e[0] : 'OT') + ' ' + e[1] + '</span><span class="pt">' + U.esc(e[2]) + '</span></div>'; }).join('') + '</div></details>';
     var gi = s.games.indexOf(g);
-    if (gi >= 0 && Sim.canUndo(gi) && !g.mk) h += '<div class="dim small" style="margin-top:12px">Didn\'t mean to sim this one? Take it back: the score and stats come off, and it waits on your home screen as a make-up game.</div><button class="btn wide" data-a="undog" data-i="' + gi + '">TAKE BACK THIS GAME</button>';
+    if (gi >= 0 && Sim.canUndo(gi)) h += '<div class="dim small" style="margin-top:12px">Didn\'t mean to sim this one? Take it back: the score, stats and XP come off and you get to play it again.</div><button class="btn wide" data-a="undog" data-i="' + gi + '">TAKE BACK THIS GAME</button>';
     h += '<div class="row"><button class="btn gold" data-a="close">CLOSE</button></div>';
     UI.modal(h);
   };
@@ -172,6 +172,6 @@
   A.undoyes = function (d) {
     var s = S(), g = s.games[+d.i], tid = g && (L.isUser(g.h) ? g.h : g.a), err = Sim.undoGame(+d.i);
     UI.closeModal(); if (err) { U.toast(err); return; }
-    L.focus(tid); UI.save(); UI.go('home'); U.toast('Taken back. The make-up game is on your home screen.');
+    L.focus(tid); UI.save(); UI.go('home'); U.toast(g.po ? 'Taken back. Play that playoff game again.' : 'Taken back. The make-up game is on your home screen.');
   };
 })();

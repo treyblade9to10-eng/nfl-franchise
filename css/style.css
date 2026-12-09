@@ -613,3 +613,33 @@ button, .btn { clip-path: none; border-radius: 9px; letter-spacing: .06em; font-
 .brand .b3 { font-weight: 700; letter-spacing: .18em; }
 .slot { border-radius: 14px; border-left: 0; box-shadow: inset 4px 0 0 var(--gold); border: 1px solid var(--line); }
 .applogo { border-radius: 26px; box-shadow: 0 10px 30px #000c; }
+
+/* v2.1 title screen: clean, no field lines */
+.title.t2 { padding: 24px 16px 40px; padding-top: calc(24px + env(safe-area-inset-top)); background:
+    radial-gradient(90% 55% at 100% 0%, #ff7a1a2e 0%, transparent 60%),
+    radial-gradient(80% 50% at 0% 100%, #2ed47a14 0%, transparent 60%), var(--ink); }
+.brand2 { display: flex; align-items: center; gap: 16px; margin: 18px 4px 16px; }
+.brand2 .applogo { border-radius: 20px; box-shadow: 0 8px 24px #000c, 0 0 0 1px #ffffff1a; }
+.brand2 .b1 { display: inline-block; font-family: var(--hd); font-weight: 800; font-size: 14px; letter-spacing: .3em; color: #1a0d03; background: var(--gold); padding: 2px 8px 1px 11px; border-radius: 5px; }
+.brand2 .b2 { font-family: var(--hd); font-weight: 800; font-size: 50px; line-height: .95; letter-spacing: .02em; margin-top: 4px; }
+.tchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 4px 22px; }
+.tchips span { font-family: var(--hd); font-weight: 700; font-size: 11.5px; letter-spacing: .12em; color: #c9d6cf; padding: 4px 9px; border-radius: 99px; background: #ffffff0b; border: 1px solid #ffffff17; }
+.tsh { font-family: var(--hd); font-weight: 800; font-size: 13px; letter-spacing: .18em; color: var(--dim); margin: 18px 4px 8px; }
+.slots2 { display: grid; gap: 10px; }
+.slot2 { position: relative; overflow: hidden; border-radius: 16px; padding: 14px; background: linear-gradient(105deg, color-mix(in srgb, var(--tc) 55%, #111a15) 0%, #131c17 55%); border: 1px solid #ffffff1c; box-shadow: 0 6px 18px #0007; }
+.slot2 .slotl { gap: 14px; }
+.slot2 .logo { filter: drop-shadow(0 3px 6px #0009); flex: none; }
+.slot2 .slm { min-width: 0; }
+.slot2 .sn { color: #ffffffa8; font-size: 11px; }
+.slot2 .st { font-style: normal; font-weight: 800; font-size: 24px; line-height: 1.05; overflow-wrap: anywhere; }
+.slot2 .ss { color: #d6e2dc; margin-top: 2px; }
+.slot2 .ring { color: var(--gold); font-weight: 700; }
+.slot2 .slotb { margin-top: 12px; display: grid; grid-template-columns: 1fr auto auto; gap: 6px; }
+.slot2 .slotb .btn.gold { font-size: 17px; }
+.slotnew2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.sn2b { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; padding: 12px; border-radius: 14px; background: #ffffff06; border: 1.5px dashed #ffffff26; color: var(--text); }
+.sn2b i { grid-row: 1 / 3; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-style: normal; font-size: 24px; font-weight: 800; color: var(--gold); background: #ff7a1a1c; }
+.sn2b b { font-family: var(--hd); font-weight: 800; font-size: 16px; letter-spacing: .06em; }
+.sn2b span { font-family: var(--hd); font-weight: 700; font-size: 11px; letter-spacing: .14em; color: var(--dim); }
+.sn2b:active { background: #ff7a1a14; border-color: var(--gold); }
+.t2 .foot { opacity: .7; }

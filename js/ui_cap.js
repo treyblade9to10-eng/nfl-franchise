@@ -82,20 +82,24 @@
     var h = '<h3>ENTER STATS</h3><div class="dim small">Type what you know. Leave the rest blank and it gets simmed around your numbers.</div>';
     h += '<div class="lbl">FINAL SCORE <span class="dim">(optional)</span></div><div class="setsc">' +
       [m[1], m[0]].map(function (tid, i) { var k = i ? 'h' : 'a'; return '<div class="ssr">' + UI.logo(tid, 36) + '<b>' + U.esc(L.teamName(tid)) + (i ? ' <span class="dim">(home)</span>' : '') + '</b><input type="number" inputmode="numeric" min="0" max="99" id="ss_' + k + '" placeholder="sim" value="' + U.esc(fx[k + 's'] || '') + '"></div>'; }).join('') + '</div>';
-    h += '<div class="lbl">YOUR PLAYERS\' STATS</div>';
+    h += '<div class="lbl">PLAYER STATS <span class="dim">(both teams)</span></div>';
     fx.rows.forEach(function (r) {
       var p = L.player(r.id), fl = fieldsFor(p.pos);
-      h += '<div class="fxr"><div class="fxh">' + UI.face(p, 32) + '<div class="pmain"><div class="pname">' + U.esc(p.n) + '</div><div class="psub"><b class="pp">' + p.pos + '</b> &middot; ' + p.ovr + ' OVR</div></div><button class="x" data-a="fxdel" data-id="' + p.id + '">&times;</button></div><div class="fxg">' +
+      h += '<div class="fxr"><div class="fxh">' + UI.face(p, 32) + '<div class="pmain"><div class="pname">' + U.esc(p.n) + '</div><div class="psub">' + UI.logo(p.t, 16) + ' ' + U.esc(L.shortName(p.t)) + ' &middot; <b class="pp">' + p.pos + '</b> &middot; ' + p.ovr + ' OVR</div></div><button class="x" data-a="fxdel" data-id="' + p.id + '">&times;</button></div><div class="fxg">' +
         fl.map(function (f) { return '<label>' + f[1] + '<input type="number" inputmode="numeric" min="0" max="999" id="fx_' + p.id + '_' + f[0] + '" value="' + U.esc(r.v[f[0]] == null ? '' : r.v[f[0]]) + '"></label>'; }).join('') + '</div></div>';
     });
     var have = {}; fx.rows.forEach(function (r) { have[r.id] = 1; });
-    var ro = L.roster(s.user).filter(function (p) { return fieldsFor(p.pos) && !have[p.id]; });
     var order = ['QB', 'RB', 'FB', 'WR', 'TE', 'EDGE', 'DT', 'LB', 'CB', 'S', 'K', 'P'];
-    ro.sort(function (a, b) { return (b.cust || 0) - (a.cust || 0) || order.indexOf(a.pos) - order.indexOf(b.pos) || b.ovr - a.ovr; });
-    var cust = ro.filter(function (p) { return p.cust; });
-    h += '<select data-ch="fxadd" class="fxadd"><option value="">+ ADD A PLAYER\'S STATS</option>' +
-      (cust.length ? '<optgroup label="YOUR CREATED PLAYERS">' + cust.map(function (p) { return '<option value="' + p.id + '">' + p.pos + ' ' + U.esc(p.n) + ' (' + p.ovr + ')</option>'; }).join('') + '</optgroup>' : '') +
-      order.map(function (pos) { var l = ro.filter(function (p) { return p.pos === pos && !p.cust; }); return l.length ? '<optgroup label="' + L.POSNAME[pos].toUpperCase() + '">' + l.map(function (p) { return '<option value="' + p.id + '">' + p.pos + ' ' + U.esc(p.n) + ' (' + p.ovr + ')</option>'; }).join('') + '</optgroup>' : ''; }).join('') + '</select>';
+    var my = m[0] === s.user ? m[0] : m[1], opp = my === m[0] ? m[1] : m[0];
+    function picker(tid, mine) {
+      var ro = L.roster(tid).filter(function (p) { return fieldsFor(p.pos) && !have[p.id]; });
+      ro.sort(function (a, b) { return (b.cust || 0) - (a.cust || 0) || order.indexOf(a.pos) - order.indexOf(b.pos) || b.ovr - a.ovr; });
+      var cust = ro.filter(function (p) { return p.cust; }), nm = L.shortName(tid).toUpperCase();
+      return '<select data-ch="fxadd" class="fxadd"><option value="">+ ADD ' + U.esc(nm) + ' PLAYER STATS</option>' +
+        (cust.length ? '<optgroup label="' + U.esc(nm) + ' CREATED PLAYERS">' + cust.map(function (p) { return '<option value="' + p.id + '">' + p.pos + ' ' + U.esc(p.n) + ' (' + p.ovr + ')</option>'; }).join('') + '</optgroup>' : '') +
+        order.map(function (pos) { var l = ro.filter(function (p) { return p.pos === pos && !p.cust; }); return l.length ? '<optgroup label="' + U.esc(nm) + ' ' + L.POSNAME[pos].toUpperCase() + '">' + l.map(function (p) { return '<option value="' + p.id + '">' + p.pos + ' ' + U.esc(p.n) + ' (' + p.ovr + ')</option>'; }).join('') + '</optgroup>' : ''; }).join('') + '</select>';
+    }
+    h += picker(my, true) + picker(opp, false);
     h += '<div class="row"><button class="btn gold" data-a="fxgo">' + (fx.rows.length ? 'SIM THE REST' : 'SAVE') + '</button><button class="btn ghost" data-a="close">CANCEL</button></div>';
     UI.modal(h);
   }
@@ -119,21 +123,22 @@
       if (fx.k !== 'reg' && hs === as) { U.toast('Playoff games cannot end in a tie.'); return; }
       force = { h: hs, a: as };
     }
-    var fix = {}, n = 0, recTD = 0, rushTD = 0, ptd = 0, bad = null;
+    var fix = {}, n = 0, td = { h: { rec: 0, rush: 0, p: 0 }, a: { rec: 0, rush: 0, p: 0 } }, bad = null;
     fx.rows.forEach(function (r) {
       var p = L.player(r.id), o = {};
       Object.keys(r.v).forEach(function (k) { var t = String(r.v[k]).trim(); if (t === '') return; var v = parseInt(t, 10); if (isNaN(v) || v < 0 && k !== 'py' && k !== 'ry' && k !== 'rcy') return; o[k] = v; });
       if (o.cmp != null && o.att != null && o.cmp > o.att) bad = p.n + ': completions can\'t be more than attempts.';
       if (o.fgm != null && o.fga != null && o.fgm > o.fga) bad = p.n + ': FG made can\'t be more than FG tried.';
       if (o.xpm != null && o.xpa != null && o.xpm > o.xpa) bad = p.n + ': XP made can\'t be more than XP tried.';
-      if (Object.keys(o).length) { fix[p.id] = o; n++; recTD += o.rctd || 0; rushTD += o.rtd || 0; ptd = Math.max(ptd, o.ptd || 0); }
+      if (Object.keys(o).length) { var sd = td[p.t === m[0] ? 'h' : 'a']; fix[p.id] = o; n++; sd.rec += o.rctd || 0; sd.rush += o.rtd || 0; sd.p = Math.max(sd.p, o.ptd || 0); }
     });
     if (bad) { U.toast(bad); return; }
     var side = m[0] === s.user ? 'h' : 'a';
     if (force) {
-      var tds = Math.max(recTD, ptd) + rushTD;
-      var cap = Math.floor(force[side] / 6);
-      if (tds > cap) { U.toast('You typed ' + tds + ' touchdowns, but ' + force[side] + ' points only fits ' + cap + '.'); return; }
+      for (var k2 in td) {
+        var tds = Math.max(td[k2].rec, td[k2].p) + td[k2].rush, cap = Math.floor(force[k2] / 6);
+        if (tds > cap) { U.toast(L.shortName(m[k2 === 'h' ? 0 : 1]) + ': you typed ' + tds + ' touchdowns, but ' + force[k2] + ' points only fits ' + cap + '.'); return; }
+      }
     }
     if (!force && !n) { U.toast('Type a score or some stats (or just tap SIM IT).'); return; }
     UI.closeModal(); UI.st.fx = null;

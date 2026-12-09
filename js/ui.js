@@ -116,18 +116,20 @@ var UI = (function () {
 
   // ---------- title ----------
   V.title = function () {
-    var h = '<div class="title"><div class="brand"><img class="applogo" src="icons/icon-192.png?v=1" width="120" height="120" alt=""><div class="b1">NFL</div><div class="b2">REBUILDER</div><div class="b3">REAL ROSTERS &middot; MADDEN RATINGS &middot; REAL CONTRACTS &middot; $301.2M CAP</div></div><div class="slots">';
-    var empties = [], used = 0;
-    var empty = [];
+    var h = '<div class="title t2"><div class="brand2"><img class="applogo" src="icons/icon-192.png?v=1" width="78" height="78" alt=""><div><div class="b1">NFL</div><div class="b2">REBUILDER</div></div></div>' +
+      '<div class="tchips"><span>REAL ROSTERS</span><span>MADDEN 27 RATINGS</span><span>REAL CONTRACTS</span><span>$301.2M CAP</span></div>';
+    var used = '', empty = [];
     for (var i = 1; i <= SLOTS; i++) {
       var info = slotInfo(i);
       if (info) {
-        h += '<div class="slot"><div class="slotl">' + (info.logo ? '<img class="logo" src="' + info.logo + '" width="46" height="46">' : badge(info.id, info.c1, info.c2, 46)) + '<div><div class="sn">SLOT ' + i + (info.nm ? ' &middot; ' + U.esc(info.team) : '') + '</div><div class="st">' + U.esc(info.nm || info.team) + '</div><div class="ss">' + info.season + ' &middot; ' + info.rec + (info.titles ? ' &middot; ' + info.titles + ' RING' + (info.titles > 1 ? 'S' : '') : '') + '</div></div></div>' +
+        used += '<div class="slot2" style="--tc:' + U.esc(info.c1 || '#333') + '"><div class="slotl">' + (info.logo ? '<img class="logo" src="' + info.logo + '" width="52" height="52">' : badge(info.id, info.c1, info.c2, 52)) +
+          '<div class="slm"><div class="sn">SLOT ' + i + (info.nm ? ' &middot; ' + U.esc(info.team) : '') + '</div><div class="st">' + U.esc(info.nm || info.team) + '</div><div class="ss"><b>' + info.season + '</b> &middot; ' + info.rec + (info.nc > 1 ? ' &middot; ' + info.nc + ' TEAMS' : '') + (info.titles ? ' &middot; <span class="ring">' + info.titles + ' RING' + (info.titles > 1 ? 'S' : '') + '</span>' : '') + '</div></div></div>' +
           '<div class="slotb"><button class="btn gold" data-a="load" data-slot="' + i + '">CONTINUE</button><button class="btn ghost sm" data-a="renslot" data-slot="' + i + '">RENAME</button><button class="btn ghost sm" data-a="delslot" data-slot="' + i + '">DELETE</button></div></div>';
       } else empty.push(i);
     }
-    if (empty.length) h += '<div class="slotnew">' + empty.map(function (i) { return '<button class="btn" data-a="newgame" data-slot="' + i + '"><span class="dim">SLOT ' + i + '</span> NEW GAME</button>'; }).join('') + '</div>';
-    h += '</div><div class="foot dim">Ratings: Madden 27 (EA, Nov 4 2026). Contracts and dead money: OverTheCap. Rosters and headshots: ESPN. The 2027 draft has real top prospects (our own ratings). Later draft classes and extra free agents are made-up players. Fan-made, not affiliated with the NFL or EA.</div></div>';
+    if (used) h += '<div class="tsh">YOUR SAVES</div><div class="slots2">' + used + '</div>';
+    if (empty.length) h += '<div class="tsh">START A NEW GAME</div><div class="slotnew2">' + empty.map(function (i) { return '<button class="sn2b" data-a="newgame" data-slot="' + i + '"><i>+</i><b>NEW GAME</b><span>SLOT ' + i + '</span></button>'; }).join('') + '</div>';
+    h += '<div class="foot dim">Ratings: Madden 27 (EA, Nov 4 2026). Contracts and dead money: OverTheCap. Rosters and headshots: ESPN. The 2027 draft has real top prospects (our own ratings). Later draft classes and extra free agents are made-up players. Fan-made, not affiliated with the NFL or EA.</div></div>';
     return h;
   };
   A.load = function (d) { var s = load(+d.slot); if (!s) { U.toast('That save is broken.'); return; } G.S = s; L.dirty(); go(s.live ? 'live' : 'home'); };
