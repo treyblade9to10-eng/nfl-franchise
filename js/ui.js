@@ -116,7 +116,7 @@ var UI = (function () {
 
   // ---------- title ----------
   V.title = function () {
-    var h = '<div class="title t2"><div class="brand3"><img class="applogo" src="icons/icon-512.png?v=2" width="168" height="168" alt="NFL Rebuilder"></div>' +
+    var h = '<div class="title t2"><div class="brand3"><img class="applogo" src="icons/icon-512.png?v=3" width="168" height="168" alt="NFL Rebuilder"></div>' +
       '<div class="tchips"><span>REAL ROSTERS</span><span>MADDEN 27 RATINGS</span><span>REAL CONTRACTS</span><span>$301.2M CAP</span></div>';
     var used = '', empty = [];
     for (var i = 1; i <= SLOTS; i++) {
