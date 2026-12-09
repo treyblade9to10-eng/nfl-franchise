@@ -6,7 +6,7 @@ var Pre = (function () {
   // ---------- development traits ----------
   // N = Normal, S = Star, SS = Superstar, XF = X-Factor. Upgrades cost less XP
   // the better the trait. Nobody can be upgraded past his potential.
-  var DEV = { N: { n: 'NORMAL', m: 1.5, br: 0.08 }, S: { n: 'STAR', m: 1.1, br: 0.18 }, SS: { n: 'SUPERSTAR', m: 0.8, br: 0.32 }, XF: { n: 'X-FACTOR', m: 0.6, br: 0.48 } };
+  var DEV = { N: { n: 'NORMAL', m: 1.5, br: 0.08, up: 2 }, S: { n: 'STAR', m: 1.1, br: 0.18, up: 3 }, SS: { n: 'SUPERSTAR', m: 0.8, br: 0.32, up: 4 }, XF: { n: 'X-FACTOR', m: 0.6, br: 0.48, up: 5 } };
   function hash(id) { var x = (id * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return (x % 10000) / 10000; }
   function dev(p) {
     if (p.dev) return p.dev;
@@ -24,12 +24,14 @@ var Pre = (function () {
     var near = 1 + Math.max(0, 4 - gap) * 0.25; // the last few points before his ceiling are the hardest
     return Math.round(base * DEV[dev(p)].m * near / 5) * 5;
   }
+  // OVR one level up gives (better dev trait = bigger jumps), never past potential
+  function gain(p) { return Math.max(0, Math.min(p.pot - p.ovr, DEV[dev(p)].up)); }
   function ready(p) { var c = cost(p); return c > 0 && (p.xp || 0) >= c; }
   function upgrade(pid) {
     var p = L.player(pid); if (!p) return 'No player.';
     var c = cost(p); if (!c) return p.n + ' is already at his potential.';
     if ((p.xp || 0) < c) return 'Needs ' + (c - (p.xp || 0)) + ' more XP.';
-    p.xp -= c; p.ovr++; p.ups = (p.ups || 0) + 1; L.dirty();
+    p.xp -= c; p.ovr += gain(p) || 1; p.ups = (p.ups || 0) + 1; L.dirty();
     return null;
   }
 
@@ -107,7 +109,7 @@ var Pre = (function () {
       var p = L.player(+id); if (!p) return;
       var gr = grade(p, l), xp = xpFor(gr) + (won ? 6 : 0), brk = false;
       p.xp = (p.xp || 0) + xp;
-      if (gr >= 90 && p.ovr < p.pot && U.rnd() < DEV[dev(p)].br) { p.ovr++; p.ups = (p.ups || 0) + 1; brk = true; }
+      if (gr >= 90 && p.ovr < p.pot && U.rnd() < DEV[dev(p)].br) { p.ovr = Math.min(p.pot, p.ovr + 2); p.ups = (p.ups || 0) + 1; brk = true; }
       res.push({ id: p.id, g: gr, xp: xp, b: brk ? 1 : 0, q: l.q, ln: statText(p, l) });
     });
     res.sort(function (a, b) { return b.g - a.g; });
@@ -172,5 +174,5 @@ var Pre = (function () {
     g.xp = out;
     return out;
   }
-  return { DEV: DEV, dev: dev, devName: devName, cost: cost, ready: ready, upgrade: upgrade, ensure: ensure, nextGame: nextGame, play: play, letter: letter, UNAME: UNAME, GAMES: GAMES, points: points, gameXP: gameXP };
+  return { DEV: DEV, dev: dev, devName: devName, cost: cost, gain: gain, ready: ready, upgrade: upgrade, ensure: ensure, nextGame: nextGame, play: play, letter: letter, UNAME: UNAME, GAMES: GAMES, points: points, gameXP: gameXP };
 })();

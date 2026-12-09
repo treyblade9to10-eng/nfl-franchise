@@ -16,8 +16,8 @@
     h += '<div class="devset"><span>CHANGE DEV</span>' + ['N', 'S', 'SS', 'XF'].map(function (k) { return '<button class="dv dv' + k + (Pre.dev(p) === k ? ' on' : '') + '" data-a="devset" data-id="' + p.id + '" data-k="' + k + '">' + Pre.DEV[k].n + '</button>'; }).join('') + '</div>';
     if (mine) {
       h += xpBar(p);
-      if (c && (p.xp || 0) >= c) h += '<button class="btn gold wide" data-a="devup" data-id="' + p.id + '" data-card="1">UPGRADE: ' + p.ovr + ' &rarr; ' + (p.ovr + 1) + ' OVR (' + c + ' XP)</button>';
-      else if (c) h += '<div class="dim small">Earns XP every game (1 fantasy point = 1 XP) plus preseason grades. Next +1 OVR costs ' + c + ' XP.</div>';
+      if (c && (p.xp || 0) >= c) h += '<button class="btn gold wide" data-a="devup" data-id="' + p.id + '" data-card="1">UPGRADE: ' + p.ovr + ' &rarr; ' + (p.ovr + Pre.gain(p)) + ' OVR (' + c + ' XP)</button>';
+      else if (c) h += '<div class="dim small">Earns XP every game (1 fantasy point = 1 XP) plus preseason grades. Next level up: +' + Pre.gain(p) + ' OVR for ' + c + ' XP.'</div>';
     }
     return h + '</div>';
   };
@@ -58,7 +58,7 @@
     var h = '<div class="bxhead"><div>' + UI.logo(aid, 40) + '<b class="' + (r.as > r.hs ? 'win' : '') + '">' + r.as + '</b></div><div class="dim small">PRESEASON<br>GAME ' + (p.i + 1) + '</div><div><b class="' + (r.hs > r.as ? 'win' : '') + '">' + r.hs + '</b>' + UI.logo(hid, 40) + '</div></div>';
     h += '<table class="tbl qt"><tr><th></th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr><tr><td class="tn">' + U.esc(L.shortName(aid)) + '</td>' + r.q.a.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr><tr><td class="tn">' + U.esc(L.shortName(hid)) + '</td>' + r.q.h.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr><tr class="dim"><td></td>' + Pre.UNAME.map(function (x, i) { return '<td class="small">' + (i === 3 ? '' : x.replace(' STRING', '').replace('STARTERS', '1ST')) + '</td>'; }).join('') + '</tr></table>';
     var brk = r.res.filter(function (x) { return x.b; });
-    if (brk.length) h += '<div class="brk"><b>BREAKOUT</b> ' + brk.map(function (x) { var q = L.player(x.id); return q ? U.esc(q.n) + ' +1 OVR (now ' + q.ovr + ')' : ''; }).join(', ') + '</div>';
+    if (brk.length) h += '<div class="brk"><b>BREAKOUT</b> ' + brk.map(function (x) { var q = L.player(x.id); return q ? U.esc(q.n) + ' +2 OVR (now ' + q.ovr + ')' : ''; }).join(', ') + '</div>';
     var tot = r.res.reduce(function (a, x) { return a + x.xp; }, 0);
     h += '<div class="sh"><span>GRADES</span><span class="xpt">+' + tot + ' XP</span></div>';
     h += r.res.map(function (x) {
@@ -84,9 +84,9 @@
     h += list.map(function (q) {
       var c = Pre.cost(q);
       return '<div class="dvrow"><div class="dvl" data-a="player" data-id="' + q.id + '">' + UI.face(q, 38) + '<div class="pmain"><div class="pname">' + U.esc(q.n) + ' ' + devTag(q) + '</div><div class="psub"><b class="pp">' + q.pos + '</b> &middot; ' + q.age + 'y &middot; POT ' + q.pot + (q.ups ? ' &middot; <span class="pos">+' + q.ups + ' upgraded</span>' : '') + '</div>' + xpBar(q) + '</div></div>' +
-        '<div class="dvr2">' + UI.ovrTag(q.ovr) + (Pre.ready(q) ? '<button class="btn gold sm" data-a="devup" data-id="' + q.id + '">+1</button>' : '') + '</div></div>';
+        '<div class="dvr2">' + UI.ovrTag(q.ovr) + (Pre.ready(q) ? '<button class="btn gold sm" data-a="devup" data-id="' + q.id + '">+' + Pre.gain(q) + '</button>' : '') + '</div></div>';
     }).join('');
-    h += '<div class="dim small" style="margin-top:10px">XP cost goes up with OVR and gets steeper the closer a player is to his potential. NORMAL x1.5, STAR x1.1, SUPERSTAR x0.8, X-FACTOR x0.6. Nobody goes past his potential. Dev traits also change how much players grow each offseason.</div>';
+    h += '<div class="dim small" style="margin-top:10px">XP cost goes up with OVR and gets steeper the closer a player is to his potential. Each level up: NORMAL +2 OVR, STAR +3, SUPERSTAR +4, X-FACTOR +5. XP cost: NORMAL x1.5, STAR x1.1, SUPERSTAR x0.8, X-FACTOR x0.6. Nobody goes past his potential. Dev traits also change how much players grow each offseason.</div>';
     return h;
   };
   A.devset = function (d) {
