@@ -72,7 +72,7 @@ var UI = (function () {
   }
   function playerRow(p, extra, act, cls) {
     return '<div class="prow ' + (cls || '') + '" data-a="' + (act || 'player') + '" data-id="' + p.id + '">' + face(p, 38) +
-      '<div class="pmain"><div class="pname">' + U.esc(p.n) + ' ' + injTag(p) + (UI.devTag ? UI.devTag(p) : '') + (p.t === S().user && Pre.ready(p) ? ' <span class="upr">UP</span>' : '') + (p.tagged === S().season ? ' <span class="tagt">TAG</span>' : '') + '</div><div class="psub"><b class="pp">' + p.pos + '</b> &middot; ' + p.age + 'y &middot; ' + contractStr(p) + '</div></div>' +
+      '<div class="pmain"><div class="pname">' + U.esc(p.n) + ' ' + injTag(p) + (UI.devTag ? UI.devTag(p) : '') + (L.isUser(p.t) && Pre.ready(p) ? ' <span class="upr">UP</span>' : '') + (p.tagged === S().season ? ' <span class="tagt">TAG</span>' : '') + '</div><div class="psub"><b class="pp">' + p.pos + '</b> &middot; ' + p.age + 'y &middot; ' + contractStr(p) + '</div></div>' +
       (extra || '') + '<div class="prat">' + ovrTag(p.ovr) + '<span class="pot">' + potStr(p) + '</span></div></div>';
   }
   function capBar(tid) {

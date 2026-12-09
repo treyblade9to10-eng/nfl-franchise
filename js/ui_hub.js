@@ -20,7 +20,9 @@
       h += '<div class="card next live"><div class="lbl">GAME IN PROGRESS</div><div class="mu">' + UI.logo(lv.a, 42) + '<div class="vs">' + lv.sc.a + ' - ' + lv.sc.h + '</div>' + UI.logo(lv.h, 42) + '<div class="mut dim">' + (lv.q <= 4 ? 'Q' + lv.q : 'OT') + ' ' + Live.clockStr(lv.clock) + '</div></div><button class="btn gold big" data-a="resume">RESUME GAME</button></div>';
     } else {
       var m = Sim.userGame();
-      if (m) h += gameCard(m[0], m[1], 'WEEK ' + (s.week + 1), 'reg');
+      if (m) h += gameCard(m[0], m[1], m.mk ? 'MAKE-UP GAME &middot; WEEK ' + m.mk : 'WEEK ' + (s.week + 1), 'reg');
+      else if (s.phase === 'regular' && Sim.myWeekGame(s.user) && Sim.pendingCtrl().length) h += '<div class="card"><div class="lbl">WEEK ' + (s.week + 1) + '</div><div class="byeweek">GAME IS IN</div><div class="dim small">Your other teams still have to play this week. Nothing gets simmed for them until you say so.</div>' +
+        Sim.pendingCtrl().map(function (tid) { return '<button class="btn wide" data-a="ctrlgo" data-id="' + tid + '">PLAY THE ' + U.esc(L.shortName(tid).toUpperCase()) + ' GAME</button>'; }).join('') + '<button class="btn gold big" data-a="sim" data-n="week">SIM THE REST OF THE WEEK</button></div>';
       else if (s.phase === 'regular') h += '<div class="card"><div class="lbl">WEEK ' + (s.week + 1) + '</div><div class="byeweek">BYE WEEK</div><div class="dim small">You are off this week. Rest up, make a trade, then sim the week.</div><button class="btn gold big" data-a="sim" data-n="week">SIM BYE WEEK</button></div>';
     }
     var n = L.roster(s.user).length;
@@ -128,10 +130,10 @@
   };
   A.simgame = function (d) {
     var s = S();
-    if (d.k === 'reg') { var m = Sim.userGame(); if (!m) return; Sim.finishUserGame(Sim.play(m[0], m[1])); var g = s.games.filter(function (x) { return x.h === s.user || x.a === s.user; }).pop(); UI.save(); UI.render(); if (g) resultToast(g); }
+    if (d.k === 'reg') { var m = Sim.userGame(); if (!m) return; var g = Sim.play(m[0], m[1]); Sim.finishUserGame(g); UI.save(); UI.render(); resultToast(g); }
     else { var pg = Sim.userPlayoffGame(); if (!pg) return; var r = Sim.play(pg.h, pg.a, { playoff: true, neutral: pg.neutral }); Sim.finishPlayoffGame(pg, r); UI.save(); UI.render(); resultToast(r); }
   };
-  function resultToast(g) { var s = S(), me = g.h === s.user, ms = me ? g.hs : g.as, os = me ? g.as : g.hs; var xp = 0; if (g.xp) for (var k in g.xp) xp += g.xp[k]; U.toast((ms > os ? 'WIN ' : ms < os ? 'LOSS ' : 'TIE ') + ms + '-' + os + ' vs ' + L.shortName(me ? g.a : g.h) + (xp ? ' · +' + xp + ' XP' : '')); }
+  function resultToast(g) { var s = S(), by = g.by || s.user, me = g.h === by, nx = by !== s.user && s.phase === 'regular' ? ' · Next: ' + L.shortName(s.user) + ' game' : '', ms = me ? g.hs : g.as, os = me ? g.as : g.hs; var xp = 0; if (g.xp) for (var k in g.xp) xp += g.xp[k]; U.toast((ms > os ? 'WIN ' : ms < os ? 'LOSS ' : 'TIE ') + ms + '-' + os + ' vs ' + L.shortName(me ? g.a : g.h) + (xp ? ' · +' + xp + ' XP' : '') + nx); }
   // ENTER STATS (score + known player stats) lives in ui_cap.js
   UI.resultToast = resultToast;
   function showOffer(tr) {
@@ -177,10 +179,10 @@
   A.rgrp = function (d) { UI.go('roster', { g: d.g }); };
   A.autodepth = function () { L.team(S().user).depth = null; UI.save(); UI.render(); U.toast('Depth chart set by overall.'); };
   A.dmove = function (d) {
-    var s = S(), p = L.player(+d.id), bp = L.byPos(s.user), ids = bp[p.pos].map(function (x) { return x.id; }), i = ids.indexOf(p.id);
+    var s = S(), p = L.player(+d.id), tid = L.isUser(p.t) ? p.t : s.user, bp = L.byPos(tid), ids = bp[p.pos].map(function (x) { return x.id; }), i = ids.indexOf(p.id);
     if (d.dir === 'top') { ids.splice(i, 1); ids.unshift(p.id); }
     else { var j = i + (+d.dir); if (j < 0 || j >= ids.length) return; ids[i] = ids[j]; ids[j] = p.id; }
-    L.setDepth(s.user, p.pos, ids); UI.save(); UI.closeModal(); UI.render();
+    L.setDepth(tid, p.pos, ids); UI.save(); UI.closeModal(); UI.render(); U.toast(p.n + ' is now ' + p.pos + (ids.indexOf(p.id) + 1) + ' for the ' + L.shortName(tid) + '.');
   };
 
   // ---------- player card ----------
@@ -198,7 +200,7 @@
   }
   A.player = function (d) {
     var p = L.player(+d.id); if (!p) return;
-    var s = S(), mine = p.t === s.user, t = L.team(p.t);
+    var s = S(), mine = L.isUser(p.t), t = L.team(p.t);
     var where = t ? L.teamName(p.t) : p.t === 'DC' ? 'DRAFT PROSPECT' + (p.school ? ' &middot; ' + U.esc(p.school) : '') : p.t === 'POOL' ? 'IN THE DRAFT POOL' : 'FREE AGENT';
     var h = '<div class="pc"><div class="pchead" style="--tc:' + (t ? t.c1 : '#333') + '">' + UI.face(p, 86) + '<div><div class="pcn">' + U.esc(p.n) + '</div><div class="dim">' + where + '</div><div class="dim">' + L.POSNAME[p.pos] + (p.num ? ' &middot; #' + p.num : '') + ' &middot; ' + p.age + ' yrs &middot; ' + (p.exp <= 0 ? 'ROOKIE' : p.exp + ' YR EXP') + '</div>' + (p.xf ? '<div class="xf">X-FACTOR: ' + U.esc(p.xf.toUpperCase()) + '</div>' : '') + '</div></div>';
     h += '<div class="pcr"><div><b>' + p.ovr + '</b><span>OVR</span></div><div><b>' + UI.potStr(p) + '</b><span>POT</span></div><div><b>' + p.spd + '</b><span>SPEED</span></div><div><b>' + Math.max(0, L.playerValue(p, s.user)).toFixed(0) + '</b><span>VALUE</span></div></div>';
@@ -213,9 +215,11 @@
     h += statTable(p, p.st, 'THIS SEASON') + statTable(p, p.pst, 'PLAYOFFS');
     if (p.car && p.car.length) h += '<div class="lbl">CAREER (THIS SAVE)</div><div class="bxw"><table class="tbl"><tr><th>YR</th><th>TM</th><th>G</th><th>OVR</th><th>STATS</th></tr>' + p.car.slice().reverse().map(function (c) { return '<tr><td>' + c.y + '</td><td>' + c.t + '</td><td>' + c.g + '</td><td>' + c.ovr + '</td><td class="small">' + UI.statLine(p, c) + '</td></tr>'; }).join('') + '</table></div>';
     if (p.aw && p.aw.length) h += '<div class="lbl">AWARDS</div><div>' + p.aw.map(U.esc).join(', ') + '</div>';
+    if (p.cb) h += '<div class="lbl">CAP BREAKS (+' + p.cb + ' POTENTIAL)</div><div class="small">' + (p.cbl || []).map(U.esc).join(', ') + '</div>';
     if (p.dp) h += '<div class="dim small">Drafted #' + p.dp + ' overall' + (p.school ? ' out of ' + U.esc(p.school) : '') + '</div>';
     h += '<div class="row wrap">';
     if (mine) {
+      if (p.t !== s.user) h += '<button class="btn gold" data-a="ctrlgo" data-id="' + p.t + '">GO TO THE ' + U.esc(L.shortName(p.t).toUpperCase()) + '</button>';
       h += '<button class="btn" data-a="dmove" data-id="' + p.id + '" data-dir="top">MAKE STARTER</button><button class="btn" data-a="dmove" data-id="' + p.id + '" data-dir="-1">UP</button><button class="btn" data-a="dmove" data-id="' + p.id + '" data-dir="1">DOWN</button>';
       if (Off.canRestructure(p)) h += '<button class="btn" data-a="restr" data-id="' + p.id + '">RESTRUCTURE</button>';
       if (Sim.tradeOpen()) h += '<button class="btn gold" data-a="shop" data-id="' + p.id + '">FIND TRADES</button>';
@@ -237,7 +241,7 @@
   };
   A.releaseyes = function (d) { var err = Off.release(+d.id); UI.closeModal(); if (err) U.toast(err); UI.save(); UI.render(); };
   A.tradefor = function (d) { var p = L.player(+d.id); UI.closeModal(); UI.go('trade', { b: p.t, bp: [p.id] }); };
-  A.shop = function (d) { UI.closeModal(); UI.go('trade', { b: null, ap: [+d.id], find: true }); };
+  A.shop = function (d) { var p = L.player(+d.id); if (p) L.focus(p.t); UI.closeModal(); UI.go('trade', { b: null, ap: [+d.id], find: true }); };
   A.faoffer = function (d) {
     var p = L.player(+d.id), s = S(); if (!p.ask) Off.setAsk(p);
     var ask = p.ask, mult = s.phase === 'fa' ? ({ 1: 1, 2: 0.9, 3: 0.78 }[s.faDay] || 0.75) : 0.85;

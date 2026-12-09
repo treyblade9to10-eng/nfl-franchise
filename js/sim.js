@@ -106,9 +106,9 @@ var Sim = (function () {
   function giveStats(box, lu, opp, drives, rt, ot) {
     var tm = { py: 0, ry: 0, fd: 0, to: 0, sk: 0, plays: 0, top: 0 };
     var qb = lu.qb, qbR = qb ? qb.ovr : 50, passShare = U.clamp(0.63 + (qbR - 80) * 0.005 + rnd2(-0.08, 0.08), 0.42, 0.8);
-    var targets = [], wts = [0.25, 0.19, 0.12, 0.05, 0.03];
+    var targets = [], wts = [0.25, 0.19, 0.15, 0.06, 0.03]; // by depth chart: WR1, WR2, WR3, WR4, WR5
     lu.wrs.forEach(function (p, i) { targets.push({ p: p, w: wts[i] * (0.6 + p.ovr / 200), ypc: 12.8 }); });
-    lu.tes.forEach(function (p, i) { targets.push({ p: p, w: (i ? 0.05 : 0.17) * (0.6 + p.ovr / 200), ypc: 10.6 }); });
+    lu.tes.forEach(function (p, i) { targets.push({ p: p, w: (i ? 0.06 : 0.17) * (0.6 + p.ovr / 200), ypc: 10.6 }); });
     lu.rbs.forEach(function (p, i) { targets.push({ p: p, w: (i ? 0.04 : 0.11), ypc: 7.6 }); });
     var rushers = lu.rbs.map(function (p, i) { return { p: p, w: i === 0 ? U.clamp(0.6 + (p.ovr - 80) * 0.012, 0.45, 0.82) : i === 1 ? 0.24 : 0.05 }; });
     if (qb) rushers.push({ p: qb, w: qb.spd >= 86 ? 0.16 : 0.06 });
@@ -323,23 +323,26 @@ var Sim = (function () {
       if (sameConf) { w.cw = (w.cw || 0) + 1; l.cl = (l.cl || 0) + 1; }
     }
     [th, ta].forEach(function (t) { if (t.last.length > 6) t.last.shift(); });
-    applyBox(g, false);
+    var gpl = applyBox(g, false);
     var mine = g.h === s.user || g.a === s.user || (L.ctrl().length <= 6 && (L.isUser(g.h) || L.isUser(g.a)));
-    s.games.push(compact(g, wk, mine));
+    var cg = compact(g, wk, mine);
+    if (mine && gpl) { cg.gp = gpl.gp; cg.gs = gpl.gs; } // who played/started (so the game can be taken back)
+    s.games.push(cg);
     injuries(g);
   }
   function applyBox(g, po) {
-    var box = g.box, started = {};
+    var box = g.box, started = {}, gp = [], gs = [];
     [g.h, g.a].forEach(function (tid) { var st = L.starters(tid); Object.keys(st).forEach(function (pos) { st[pos].forEach(function (x) { if (x.p) started[x.p.id] = 1; }); }); });
     [g.h, g.a].forEach(function (tid) {
       L.roster(tid).forEach(function (p) {
         if (p.inj > 0) return;
         var st = po ? (p.pst = p.pst || L.blankStats()) : p.st, ln = box[p.id];
-        st.g++; if (started[p.id]) st.gs++;
+        st.g++; gp.push(p.id); if (started[p.id]) { st.gs++; gs.push(p.id); }
         if (ln) for (var k in ln) if (k !== 'id' && k !== 't') st[k] = (st[k] || 0) + ln[k];
       });
     });
     if (typeof Pre !== 'undefined' && Pre.gameXP) Pre.gameXP(g, started); // your players: stats -> points -> XP
+    return { gp: gp, gs: gs };
   }
   function leaders(g) {
     var b = g.box, out = {};
@@ -380,11 +383,29 @@ var Sim = (function () {
   function heal() { var P = S().players; for (var k in P) if (P[k].inj > 0) P[k].inj--; }
 
   // ---------- weeks ----------
-  function userGame() { var s = S(); if (s.phase !== 'regular' || !s.sched[s.week]) return null; return s.sched[s.week].filter(function (m) { return m[0] === s.user || m[1] === s.user; })[0] || null; }
+  // games already recorded this week (so a team you control can play its game while your other teams wait)
+  function gkey(m) { return m[0] + '-' + m[1]; }
+  function wkDone() { var s = S(); if (!s.wkDone || s.wkDone.w !== s.week || s.wkDone.y !== s.season) s.wkDone = { w: s.week, y: s.season, k: {} }; return s.wkDone.k; }
+  function isDone(m) { return !!wkDone()[gkey(m)]; }
+  // make-up games: simmed games you took back, waiting to be played again
+  function makeups(tid) { var s = S(); return (s.makeup || []).filter(function (x) { return x.y === s.season && (!tid || x.h === tid || x.a === tid); }); }
+  function userGame() {
+    var s = S(); if (s.phase !== 'regular') return null;
+    var mk = makeups(s.user)[0]; if (mk) { var r = [mk.h, mk.a]; r.mk = mk.w; return r; }
+    if (!s.sched[s.week]) return null;
+    return s.sched[s.week].filter(function (m) { return (m[0] === s.user || m[1] === s.user) && !isDone(m); })[0] || null;
+  }
+  // your teams that still have a game to play this week (not counting make-ups)
+  function pendingCtrl() {
+    var s = S(), wk = s.sched[s.week] || [];
+    return L.ctrl().filter(function (tid) { return wk.some(function (m) { return (m[0] === tid || m[1] === tid) && !isDone(m); }); });
+  }
+  function myWeekGame(tid) { var s = S(); return (s.sched[s.week] || []).filter(function (m) { return m[0] === tid || m[1] === tid; })[0] || null; }
   function simWeek(skipUser) {
     var s = S(); if (s.phase !== 'regular') return;
     var wk = s.sched[s.week] || [];
     wk.forEach(function (m) {
+      if (isDone(m)) return;
       if (skipUser && (m[0] === s.user || m[1] === s.user)) return;
       record(play(m[0], m[1]), s.week + 1);
     });
@@ -401,12 +422,58 @@ var Sim = (function () {
     if (s.week >= s.sched.length) startPlayoffs();
   }
   // a game the user played live or typed in: record it, then sim the rest of the week
+  // Your other teams' games are NOT simmed: the week only ends once every team you control has played
+  // (or you tap SIM WEEK). Returns the next team of yours still waiting, if any.
   function finishUserGame(g) {
-    var s = S(); g.live = g.live || false;
-    record(g, s.week + 1);
+    var s = S(); g.live = g.live || false; g.by = s.user;
+    var mk = (s.makeup || []).filter(function (x) { return x.y === s.season && x.h === g.h && x.a === g.a; })[0];
+    if (mk) { s.makeup.splice(s.makeup.indexOf(mk), 1); g.mk = true; record(g, mk.w); s.lastG = s.games.length - 1; return null; }
+    record(g, s.week + 1); s.lastG = s.games.length - 1;
+    wkDone()[gkey([g.h, g.a])] = 1;
+    var left = pendingCtrl();
+    if (left.length) { L.focus(left[0]); return left[0]; }
     var wk = s.sched[s.week] || [];
-    wk.forEach(function (m) { if (m[0] === s.user || m[1] === s.user) return; record(play(m[0], m[1]), s.week + 1); });
+    wk.forEach(function (m) { if (isDone(m)) return; record(play(m[0], m[1]), s.week + 1); });
     endWeek();
+    return null;
+  }
+  // take back a simmed game of yours this season: undo the result + stats, then it becomes a make-up game
+  function canUndo(i) {
+    var s = S(), g = s.games[i];
+    return !!g && s.phase === 'regular' && !g.po && !g.live && (L.isUser(g.h) || L.isUser(g.a)) && i >= 0;
+  }
+  function undoGame(i) {
+    var s = S(), g = s.games[i]; if (!canUndo(i)) return 'Only regular-season games of your teams can be taken back.';
+    var th = L.team(g.h), ta = L.team(g.a), sameDiv = th.conf === ta.conf && th.div === ta.div, sameConf = th.conf === ta.conf;
+    th.pf -= g.hs; th.pa -= g.as; ta.pf -= g.as; ta.pa -= g.hs;
+    function drop(t, ch) { var j = t.last.lastIndexOf(ch); if (j >= 0) t.last.splice(j, 1); }
+    if (g.hs === g.as) { th.t--; ta.t--; drop(th, 'T'); drop(ta, 'T'); }
+    else {
+      var w = g.hs > g.as ? th : ta, l = w === th ? ta : th;
+      w.w--; l.l--; drop(w, 'W'); drop(l, 'L');
+      if (sameDiv) { w.dw--; l.dl--; }
+      if (sameConf) { w.cw--; l.cl--; }
+    }
+    // player stats: subtract the box score; games played from the saved list (older games: best guess)
+    var box = g.box || {}, gp = g.gp;
+    [g.h, g.a].forEach(function (tid) {
+      var st = L.starters(tid), started = {};
+      Object.keys(st).forEach(function (pos) { st[pos].forEach(function (x) { if (x.p) started[x.p.id] = 1; }); });
+      L.roster(tid).forEach(function (p) {
+        var s2 = p.st; if (!s2) return;
+        var played = gp ? gp.indexOf(p.id) >= 0 : (box[p.id] || (s2.g > 0 && !(p.inj > 0)));
+        if (played && s2.g > 0) { s2.g--; if ((gp ? (g.gs || []).indexOf(p.id) >= 0 : started[p.id]) && s2.gs > 0) s2.gs--; }
+      });
+    });
+    Object.keys(box).forEach(function (id) {
+      var p = L.player(+id), ln = box[id]; if (!p || !p.st) return;
+      for (var k in ln) if (k !== 'id' && k !== 't' && typeof ln[k] === 'number') p.st[k] = Math.max(0, (p.st[k] || 0) - ln[k]);
+    });
+    if (g.xp) Object.keys(g.xp).forEach(function (id) { var p = L.player(+id); if (p) p.xp = Math.max(0, (p.xp || 0) - g.xp[id]); });
+    s.games.splice(i, 1);
+    (s.makeup = s.makeup || []).push({ h: g.h, a: g.a, w: g.w, y: s.season });
+    L.news('Game taken back: ' + L.shortName(g.a) + ' at ' + L.shortName(g.h) + ' (week ' + g.w + ') will be played again.', 'you');
+    return null;
   }
 
   // ---------- standings ----------
@@ -431,6 +498,7 @@ var Sim = (function () {
   var RNAME = ['WILD CARD', 'DIVISIONAL', 'CONFERENCE', 'SUPER BOWL'];
   function startPlayoffs() {
     var s = S();
+    makeups().forEach(function (mk) { record(play(mk.h, mk.a), mk.w); }); s.makeup = [];
     s.phase = 'playoffs'; s.weekLabel = 'Playoffs';
     s.po = { r: 0, seeds: { AFC: seeds('AFC').slice(0, 7).map(function (t) { return t.id; }), NFC: seeds('NFC').slice(0, 7).map(function (t) { return t.id; }) }, games: [], champ: null };
     s.po.alive = { AFC: s.po.seeds.AFC.slice(), NFC: s.po.seeds.NFC.slice() };
@@ -496,6 +564,13 @@ var Sim = (function () {
     var roy = top(rook, function (p) { return L.DEF.indexOf(p.pos) >= 0 ? dscore(p) : score(p); });
     var out = { mvp: mvp, opoy: opoy, dpoy: dpoy, roy: roy };
     [['mvp', 'MVP'], ['opoy', 'Offensive POY'], ['dpoy', 'Defensive POY'], ['roy', 'Rookie of the Year']].forEach(function (k) { var p = out[k[0]]; if (p) { p.aw = p.aw || []; p.aw.push(s.season + ' ' + k[1]); } });
+    // CAP BREAKS: big seasons raise a player's potential (his max OVR)
+    var cb = [];
+    function brk(p, n, why) { if (!p) return; var before = p.pot; p.pot = Math.min(99, p.pot + n); if (p.pot > before) { p.cb = (p.cb || 0) + (p.pot - before); (p.cbl = p.cbl || []).push(s.season + ' ' + why + ' +' + (p.pot - before)); cb.push(p); } }
+    brk(mvp, 3, 'MVP'); brk(opoy, 2, 'Offensive POY'); brk(dpoy, 2, 'Defensive POY'); brk(roy, 2, 'Rookie of the Year');
+    [['py', 'passing yards'], ['ry', 'rushing yards'], ['rcy', 'receiving yards'], ['sk', 'sacks'], ['dint', 'interceptions']].forEach(function (k) { brk(top(P, function (p) { return v(p.st, k[0]); }), 1, 'League leader in ' + k[1]); });
+    cb.forEach(function (p) { if (L.isUser(p.t)) L.news('CAP BREAK: ' + p.n + ' (' + L.shortName(p.t) + ') can now reach ' + p.pot + ' OVR.', 'you'); });
+    out.cb = cb.map(function (p) { return p.id; });
     return out;
   }
   function endSeason() {
@@ -524,6 +599,6 @@ var Sim = (function () {
   }
   function roman(n) { var v = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1], r = ['M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I'], o = ''; for (var i = 0; i < v.length; i++) while (n >= v[i]) { o += r[i]; n -= v[i]; } return o; }
 
-  return { giveStats: giveStats, driveOut: driveOut, makeSchedule: makeSchedule, newSeason: newSeason, tradeOpen: tradeOpen, play: play, splitScore: splitScore, record: record, simWeek: simWeek, finishUserGame: finishUserGame, userGame: userGame,
+  return { pendingCtrl: pendingCtrl, myWeekGame: myWeekGame, isDone: isDone, makeups: makeups, canUndo: canUndo, undoGame: undoGame, giveStats: giveStats, driveOut: driveOut, makeSchedule: makeSchedule, newSeason: newSeason, tradeOpen: tradeOpen, play: play, splitScore: splitScore, record: record, simWeek: simWeek, finishUserGame: finishUserGame, userGame: userGame,
     wp: wp, standings: standings, divisions: divisions, seeds: seeds, RNAME: RNAME, roundGames: roundGames, userPlayoffGame: userPlayoffGame, finishPlayoffGame: finishPlayoffGame, simRoundRest: simRoundRest, advanceRound: advanceRound, seedOf: seedOf, roman: roman, lineup: lineup, endWeek: endWeek };
 })();

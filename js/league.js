@@ -61,7 +61,7 @@ var L = (function () {
     var t = team(tid), out = {}, r = roster(tid);
     ALLPOS.forEach(function (p) { out[p] = []; });
     r.forEach(function (p) { (out[p.pos] = out[p.pos] || []).push(p); });
-    var dc = (tid === S().user && t.depth) || {};
+    var dc = (isUser(tid) && t.depth) || {};
     ALLPOS.forEach(function (pos) {
       var order = dc[pos] || [];
       out[pos].sort(function (a, b) {
@@ -103,7 +103,7 @@ var L = (function () {
     var rk = ovrRank(), n = rk.length;
     rk.forEach(function (x, i) {
       var t = team(x.id);
-      if (t.id === S().user) { t.strat = t.strat || 'contend'; return; }
+      if (isUser(t.id)) { t.strat = t.strat || 'contend'; return; }
       var bp = byPos(x.id), qb = bp.QB[0];
       t.strat = (i < n * 0.5 || (qb && qb.ovr >= 88 && qb.age <= 33)) ? 'contend' : 'rebuild';
     });

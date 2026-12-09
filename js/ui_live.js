@@ -110,8 +110,9 @@
     if (s.phase === 'regular') Sim.finishUserGame(r);
     else if (s.phase === 'playoffs') { var pg = Sim.userPlayoffGame(); if (pg) Sim.finishPlayoffGame(pg, r); }
     UI.save(); UI.go('home');
-    var g = s.games.filter(function (x) { return x.live && (x.h === s.user || x.a === s.user); }).pop();
+    var g = s.phase === 'regular' && s.games[s.lastG] && s.games[s.lastG].live ? s.games[s.lastG] : s.games.filter(function (x) { return x.live && (x.h === s.user || x.a === s.user); }).pop();
     if (g) UI.boxModal(g);
+    if (r.by && r.by !== s.user) setTimeout(function () { U.toast('Next up: the ' + L.shortName(s.user) + ' game. Play it, sim it or enter stats.'); }, 2500);
   };
 
   // ---------- box score ----------
@@ -159,7 +160,18 @@
         xs.map(function (x) { var q = x[0]; return '<div class="gr2" data-a="player" data-id="' + q.id + '"><div class="pmain"><div class="pname">' + U.esc(q.n) + ' ' + UI.devTag(q) + '</div><div class="psub"><b class="pp">' + q.pos + '</b></div>' + UI.xpBar(q) + '</div><div class="gxp">+' + x[1] + '<span>XP</span></div>' + (Pre.ready(q) ? '<button class="btn gold sm" data-a="devup" data-id="' + q.id + '">UP</button>' : '') + '</div>'; }).join('');
     }
     if (g.pbp && g.pbp.length) h += '<details class="pbpd"><summary>PLAY-BY-PLAY</summary><div class="pbp">' + g.pbp.slice(-60).map(function (e) { return '<div class="pl k-' + e[3] + '"><span class="pc">' + (e[0] <= 4 ? 'Q' + e[0] : 'OT') + ' ' + e[1] + '</span><span class="pt">' + U.esc(e[2]) + '</span></div>'; }).join('') + '</div></details>';
+    var gi = s.games.indexOf(g);
+    if (gi >= 0 && Sim.canUndo(gi) && !g.mk) h += '<div class="dim small" style="margin-top:12px">Didn\'t mean to sim this one? Take it back: the score and stats come off, and it waits on your home screen as a make-up game.</div><button class="btn wide" data-a="undog" data-i="' + gi + '">TAKE BACK THIS GAME</button>';
     h += '<div class="row"><button class="btn gold" data-a="close">CLOSE</button></div>';
     UI.modal(h);
+  };
+  A.undog = function (d) {
+    var g = S().games[+d.i]; if (!g) return;
+    UI.modal('<h3>TAKE BACK THIS GAME?</h3><p>' + U.esc(L.shortName(g.a)) + ' ' + g.as + ' at ' + U.esc(L.shortName(g.h)) + ' ' + g.hs + ' (week ' + g.w + '). The result, stats and XP from it come off. Then you play it again (play, sim or enter stats). Injuries from it stay.</p><div class="row"><button class="btn red" data-a="undoyes" data-i="' + d.i + '">TAKE IT BACK</button><button class="btn ghost" data-a="close">CANCEL</button></div>');
+  };
+  A.undoyes = function (d) {
+    var s = S(), g = s.games[+d.i], tid = g && (L.isUser(g.h) ? g.h : g.a), err = Sim.undoGame(+d.i);
+    UI.closeModal(); if (err) { U.toast(err); return; }
+    L.focus(tid); UI.save(); UI.go('home'); U.toast('Taken back. The make-up game is on your home screen.');
   };
 })();

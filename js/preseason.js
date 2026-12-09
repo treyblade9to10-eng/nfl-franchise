@@ -162,14 +162,19 @@ var Pre = (function () {
   }
   // called once when one of your games is recorded; stores g.xp = {pid: xp}
   function gameXP(g, started) {
-    var s = S(), side = g.h === s.user ? 'h' : g.a === s.user ? 'a' : null; if (!side || g.xp) return null;
-    var tm = g.tm && g.tm[side], out = {}, ids = {};
-    Object.keys(g.box || {}).forEach(function (id) { if (g.box[id].t === s.user) ids[id] = 1; });
-    L.roster(s.user).forEach(function (p) { if (OL[p.pos] && started[p.id]) ids[p.id] = 1; });
-    Object.keys(ids).forEach(function (id) {
-      var p = L.player(+id); if (!p || p.t !== s.user) return;
-      var xp = Math.max(0, Math.round(points(p, g.box[id], tm))); if (!xp) return;
-      p.xp = (p.xp || 0) + xp; out[id] = xp;
+    // every team you control earns XP (not just the one on screen)
+    if (g.xp || !(L.isUser(g.h) || L.isUser(g.a))) return null;
+    var out = {};
+    [['h', g.h], ['a', g.a]].forEach(function (sd) {
+      var tid = sd[1]; if (!L.isUser(tid)) return;
+      var tm = g.tm && g.tm[sd[0]], ids = {};
+      Object.keys(g.box || {}).forEach(function (id) { if (g.box[id].t === tid) ids[id] = 1; });
+      L.roster(tid).forEach(function (p) { if (OL[p.pos] && started[p.id]) ids[p.id] = 1; });
+      Object.keys(ids).forEach(function (id) {
+        var p = L.player(+id); if (!p || p.t !== tid) return;
+        var xp = Math.max(0, Math.round(points(p, g.box[id], tm))); if (!xp) return;
+        p.xp = (p.xp || 0) + xp; out[id] = xp;
+      });
     });
     g.xp = out;
     return out;

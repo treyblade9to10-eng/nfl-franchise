@@ -17,7 +17,7 @@
     if (mine) {
       h += xpBar(p);
       if (c && (p.xp || 0) >= c) h += '<button class="btn gold wide" data-a="devup" data-id="' + p.id + '" data-card="1">UPGRADE: ' + p.ovr + ' &rarr; ' + (p.ovr + Pre.gain(p)) + ' OVR (' + c + ' XP)</button>';
-      else if (c) h += '<div class="dim small">Earns XP every game (1 fantasy point = 1 XP) plus preseason grades. Next level up: +' + Pre.gain(p) + ' OVR for ' + c + ' XP.'</div>';
+      else if (c) h += '<div class="dim small">Earns XP every game (1 fantasy point = 1 XP) plus preseason grades. Next level up: +' + Pre.gain(p) + ' OVR for ' + c + ' XP.</div>';
     }
     return h + '</div>';
   };
