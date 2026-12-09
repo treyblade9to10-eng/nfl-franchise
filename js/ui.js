@@ -129,8 +129,53 @@ var UI = (function () {
     }
     if (used) h += '<div class="tsh">YOUR SAVES</div><div class="slots2">' + used + '</div>';
     if (empty.length) h += '<div class="tsh">START A NEW GAME</div><div class="slotnew2">' + empty.map(function (i) { return '<button class="sn2b" data-a="newgame" data-slot="' + i + '"><i>+</i><b>NEW GAME</b><span>SLOT ' + i + '</span></button>'; }).join('') + '</div>';
+    if (used) h += '<div class="tsh">MOVE YOUR SAVES</div><div class="bkrow"><button class="btn gold" data-a="bkall">BACKUP ALL SAVES</button><label class="btn">RESTORE BACKUP<input type="file" accept=".json,.nflr,application/json,text/plain" data-ch="bkfile" hidden></label></div><div class="dim small bkhint">Saves live inside this app. Backup makes one file with all of them (save it to Files). Restore puts them back, in this app or a new Home Screen app.</div>';
+    else h += '<div class="bkrow"><label class="btn">RESTORE BACKUP<input type="file" accept=".json,.nflr,application/json,text/plain" data-ch="bkfile" hidden></label></div>';
     h += '<div class="foot dim">Ratings: Madden 27 (EA, Nov 4 2026). Contracts and dead money: OverTheCap. Rosters and headshots: ESPN. The 2027 draft has real top prospects (our own ratings). Later draft classes and extra free agents are made-up players. Fan-made, not affiliated with the NFL or EA.</div></div>';
     return h;
+  };
+  // ---------- backup / restore (move saves to a new Home Screen app) ----------
+  A.bkall = function () {
+    if (saveTimer) saveNow();
+    var out = { f: 'nflr-backup', v: 1, at: Date.now(), slots: {} }, n = 0;
+    for (var i = 1; i <= SLOTS; i++) { var z = localStorage.getItem(KEY + i); if (z) { out.slots[i] = { z: z, m: localStorage.getItem(META + i) }; n++; } }
+    if (!n) { U.toast('No saves to back up.'); return; }
+    var d = new Date(), name = 'NFL-Rebuilder-backup-' + (d.getMonth() + 1) + '-' + d.getDate() + '.json';
+    var blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+    var file = null; try { file = new File([blob], name, { type: 'application/json' }); } catch (e) { }
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: 'NFL Rebuilder backup' }).then(function () { U.toast('Backup saved (' + n + ' save' + (n > 1 ? 's' : '') + ').'); }).catch(function () { });
+      return;
+    }
+    var url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    U.toast('Backup downloaded (' + n + ' save' + (n > 1 ? 's' : '') + ').');
+  };
+  A.bkfile = function (d, el) {
+    var f = el.files && el.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var o; try { o = JSON.parse(rd.result); } catch (e) { o = null; }
+      el.value = '';
+      if (!o || o.f !== 'nflr-backup' || !o.slots) { U.toast('That file is not an NFL Rebuilder backup.'); return; }
+      var put = 0, skip = 0;
+      Object.keys(o.slots).forEach(function (k) {
+        var sl = o.slots[k], slot = +k;
+        if (!sl || !sl.z || !parseSave(sl.z)) { skip++; return; }
+        // same slot if it is free, otherwise the first empty one; never overwrite a save
+        if (localStorage.getItem(KEY + slot)) { slot = 0; for (var i = 1; i <= SLOTS; i++) if (!localStorage.getItem(KEY + i)) { slot = i; break; } }
+        if (!slot) { skip++; return; }
+        try {
+          var sv = parseSave(sl.z); sv.slot = slot;
+          localStorage.setItem(KEY + slot, 'z' + LZString.compressToUTF16(JSON.stringify(sv)));
+          localStorage.setItem(META + slot, JSON.stringify(meta(sv)));
+          put++;
+        } catch (e) { skip++; }
+      });
+      render();
+      U.toast(put ? 'Restored ' + put + ' save' + (put > 1 ? 's' : '') + (skip ? ' (' + skip + ' did not fit)' : '') + '.' : 'Nothing restored: no empty slots.');
+    };
+    rd.readAsText(f);
   };
   A.load = function (d) { var s = load(+d.slot); if (!s) { U.toast('That save is broken.'); return; } G.S = s; L.dirty(); go(s.live ? 'live' : 'home'); };
   A.delslot = function (d) { modal('<h3>DELETE SLOT ' + d.slot + '?</h3><p>This erases that save for good.</p><div class="row"><button class="btn red" data-a="delyes" data-slot="' + d.slot + '">DELETE</button><button class="btn ghost" data-a="close">CANCEL</button></div>'); };
