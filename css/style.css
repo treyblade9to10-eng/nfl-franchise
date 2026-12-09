@@ -502,3 +502,10 @@ label.btn { display: block; text-align: center; }
 .devset span { font-family: var(--hd); font-weight: 800; font-size: 11px; letter-spacing: .1em; color: var(--dim); margin-right: 2px; }
 .devset .dv { clip-path: none; border: 0; cursor: pointer; font-size: 12px; padding: 5px 8px; opacity: .45; }
 .devset .dv.on { opacity: 1; box-shadow: 0 0 0 2px #fff; }
+
+/* v1.9 multi-team control */
+.top.multi { cursor: pointer; }
+.swt { margin-left: auto; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 8px; background: #0009; border: 1px solid var(--gold); color: var(--gold); }
+.swt span { font-family: var(--hd); font-weight: 800; font-size: 11px; letter-spacing: .06em; white-space: nowrap; }
+.lrow.ctl { padding: 8px 0; }
+.lrow.ctl.mine { background: linear-gradient(90deg, #2a241055, transparent); }

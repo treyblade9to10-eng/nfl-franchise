@@ -26,6 +26,7 @@ var Trade = (function () {
   // how the CPU team (tr.b) feels about it
   function evaluate(tr) {
     var b = tr.b;
+    if (L.isUser(b) && L.isUser(tr.a)) return { vin: 0, vout: 0, pct: 100, ok: true, mine: true }; // both teams are yours
     var vin = U.sum(tr.ap.map(L.player), function (p) { return L.playerValue(p, b) * need(b, p.pos); }) + U.sum(tr.apk.map(pk), function (p) { return L.pickValue(p, b); });
     var vout = U.sum(tr.bp.map(L.player), function (p) { return L.playerValue(p, b) * need(b, p.pos, -1); }) + U.sum(tr.bpk.map(pk), function (p) { return L.pickValue(p, b); });
     // they hate giving up their starting QB
@@ -47,7 +48,7 @@ var Trade = (function () {
     var desc = describe(tr);
     s.tradeLog.unshift({ season: s.season, d: s.weekLabel, txt: desc, a: tr.a, b: tr.b });
     if (s.tradeLog.length > 120) s.tradeLog.length = 120;
-    L.news('TRADE: ' + desc, (tr.a === s.user || tr.b === s.user) ? 'you' : 'trade');
+    L.news('TRADE: ' + desc, (L.isUser(tr.a) || L.isUser(tr.b)) ? 'you' : 'trade');
   }
   function describe(tr) {
     function side(pl, pks) { return pl.map(function (id) { var p = L.player(id); return p.pos + ' ' + p.n; }).concat(pks.map(function (id) { return L.pickLabel(pk(id)); })).join(', ') || 'nothing'; }
@@ -89,7 +90,7 @@ var Trade = (function () {
   function offersFor(ap, apk) {
     var s = S(), out = [];
     L.teamIds().forEach(function (b) {
-      if (b === s.user) return;
+      if (L.isUser(b)) return;
       var tr = buildOffer(s.user, b, ap, apk);
       if (tr) { tr.myV = U.sum(tr.bp.map(L.player), function (p) { return L.playerValue(p, s.user); }) + U.sum(tr.bpk.map(pk), function (p) { return L.pickValue(p, s.user); }); out.push(tr); }
     });
@@ -124,7 +125,7 @@ var Trade = (function () {
   // few times in the offseason (draft, free agency, preseason).
   function cpuWeekly() { var n = 0; for (var k = 0; k < 6; k++) if (U.rnd() < 0.5 && cpuTry()) n++; return n; }
   function cpuOffseason(times) { var n = 0; for (var k = 0; k < (times || 4); k++) if (cpuTry() && ++n >= 4) break; return n; }
-  function cpuIds() { var s = S(); return L.teamIds().filter(function (id) { return id !== s.user; }); }
+  function cpuIds() { var s = S(); return L.teamIds().filter(function (id) { return !L.isUser(id); }); }
   function sellable(p) { return p.pos !== 'K' && p.pos !== 'P' && p.pos !== 'LS' && p.traded !== S().season && !(p.inj > 4); }
   function cpuTry() { return U.rnd() < 0.65 ? cpuSell() : cpuFill(); }
   // a rebuilding team shops a veteran to contenders

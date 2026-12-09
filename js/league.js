@@ -29,6 +29,10 @@ var L = (function () {
   }
 
   function team(id) { return S().teams[id]; }
+  // teams the player controls (s.user = the one on screen right now)
+  function ctrl() { var s = S(); if (!s.ctrl || !s.ctrl.length) s.ctrl = [s.user]; if (s.ctrl.indexOf(s.user) < 0) s.ctrl.unshift(s.user); return s.ctrl; }
+  function isUser(tid) { var s = S(); return tid === s.user || (!!s.ctrl && s.ctrl.indexOf(tid) >= 0); }
+  function focus(tid) { if (isUser(tid)) S().user = tid; }
   function teamIds() { return Object.keys(S().teams); }
   function player(id) { return S().players[id]; }
   // roster index: rebuilt whenever a player changes teams (L.mv) or is added/removed (L.dirty)
@@ -183,6 +187,7 @@ var L = (function () {
     });
     for (var y = s.season + 1; y <= s.season + PICK_YEARS; y++) addPicksForYear(y);
     setStrategies();
+    s.ctrl = [s.user];
     news('Welcome to the ' + s.season + ' season. You run the ' + teamName(s.user) + '.', 'big');
     if (o.draft) Off.setupFantasy(o.draft); // fantasy / expansion draft first
     else Off.preseason();
@@ -196,6 +201,6 @@ var L = (function () {
     ratingsFrom: ratingsFrom, team: team, teamIds: teamIds, player: player, roster: roster, dirty: dirty, mv: mv, payroll: payroll, deadNow: deadNow, capSpace: capSpace, rosterMax: rosterMax,
     group: group, byPos: byPos, setDepth: setDepth, starters: starters, ratings: ratings, teamRating: teamRating, ovrRank: ovrRank, setStrategies: setStrategies,
     apy: apy, peakAge: peakAge, effRating: effRating, playerValue: playerValue, jj: jj, projSlot: projSlot, pickOverall: pickOverall, pickValue: pickValue, pickLabel: pickLabel, picksOf: picksOf, addPicksForYear: addPicksForYear,
-    news: news, blankStats: blankStats, teamName: teamName, shortName: shortName, newLeague: newLeague
+    ctrl: ctrl, isUser: isUser, focus: focus, news: news, blankStats: blankStats, teamName: teamName, shortName: shortName, newLeague: newLeague
   };
 })();

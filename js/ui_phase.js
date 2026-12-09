@@ -43,7 +43,7 @@
   };
   A.fdf = function (d) { UI.go('home', { f: d.f }); };
   A.fdpick = function (d) { Off.fdPick(+d.id); cpuUntilMe(); UI.save(); UI.render(); };
-  function cpuUntilMe() { var s = S(), g = 0; while (s.phase === 'fantasy' && Off.fdCurrent() && Off.fdCurrent().t !== s.user && g++ < 40) Off.cpuFdPick(); }
+  function cpuUntilMe() { var s = S(), g = 0; while (s.phase === 'fantasy' && Off.fdCurrent() && !L.isUser(Off.fdCurrent().t) && g++ < 40) Off.cpuFdPick(); if (Off.fdCurrent()) L.focus(Off.fdCurrent().t); }
   A.fdauto1 = function () { Off.cpuFdPick(); UI.save(); UI.render(); };
   A.fdsim = function () { Off.fdSimToUser(); UI.save(); UI.render(); };
   A.fdall = function () { Off.fdAutoAll(); UI.save(); UI.go('home'); };
@@ -115,7 +115,7 @@
     return h;
   };
   A.drf = function (d) { UI.go('home', { f: d.f }); };
-  A.drpick = function (d) { Off.draftPlayer(+d.id); var s = S(), g = 0; while (s.phase === 'draft' && Off.drCurrent() && Off.drCurrent().h !== s.user && g++ < 8) Off.cpuDraftPick(); UI.save(); UI.render(); };
+  A.drpick = function (d) { Off.draftPlayer(+d.id); var s = S(), g = 0; while (s.phase === 'draft' && Off.drCurrent() && !L.isUser(Off.drCurrent().h) && g++ < 8) Off.cpuDraftPick(); if (Off.drCurrent()) L.focus(Off.drCurrent().h); UI.save(); UI.render(); };
   A.drauto1 = function () { Off.cpuDraftPick(); UI.save(); UI.render(); };
   A.drsim = function () { Off.drSimToUser(); UI.save(); UI.render(); };
   A.drall = function () { Off.drAutoAll(); UI.save(); UI.go('home'); };

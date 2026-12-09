@@ -362,6 +362,7 @@
     var s = S(), h = '';
     var ln = s.len || 17;
     h += '<div class="sh"><span>FRONT OFFICE</span></div><div class="tiles">' +
+      '<button class="tbt" data-a="ctrlpage"><b>TEAMS YOU CONTROL</b><span>' + (s.ctrl && s.ctrl.length > 1 ? 'Running ' + s.ctrl.length + ' teams' : 'Run more than one team (up to all 32)') + '</span></button>' +
       '<button class="tbt" data-a="tab" data-v="news"><b>NEWS</b><span>Everything around the league</span></button>' +
       '<button class="tbt" data-a="tab" data-v="sched"><b>SCHEDULE</b><span>Your games and box scores</span></button>' +
       '<button class="tbt" data-a="lsub" data-s="moves"><b>TRADES</b><span>Every deal this league made</span></button>' +

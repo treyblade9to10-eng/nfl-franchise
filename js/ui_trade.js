@@ -47,6 +47,7 @@
       var empty = !tr.ap.length && !tr.bp.length && !tr.apk.length && !tr.bpk.length;
       if (!empty) {
         h += '<div class="meter"><div class="mfill ' + (ev.ok ? 'ok' : '') + '" style="width:' + ev.pct + '%"></div><i style="left:80%"></i></div><div class="mlbl">' + U.esc(L.shortName(b)) + ' interest: <b>' + ev.pct + '%</b> ' + (ev.ok ? (errs.length ? '&middot; they like it, but it breaks a rule below' : '&middot; they would say yes') : '&middot; need 80%') + '</div>';
+        if (ev.mine) h += '<div class="dim small">You run both teams, so any trade that fits the cap and roster rules goes through.</div>';
         errs.forEach(function (e) { if (!/Add something/.test(e)) h += '<div class="err">' + U.esc(e) + '</div>'; });
       }
       h += '<div class="tbtns"><button class="btn gold" data-a="propose" ' + (empty ? 'disabled' : '') + '>PROPOSE</button><button class="btn" data-a="want">WHAT DO THEY WANT?</button>' + (tr.ap.length || tr.apk.length ? '<button class="btn" data-a="findoff">SHOP IT</button>' : '') + '</div>';

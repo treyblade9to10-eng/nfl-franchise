@@ -12,7 +12,7 @@ var UI = (function () {
   var META = 'nflr_meta_', saveTimer = null;
   function meta(s) {
     var t = s.teams[s.user];
-    return { nm: s.name || '', team: t.city + ' ' + t.name, id: s.user, logo: t.logo, c1: t.c1, c2: t.c2, season: s.season, rec: t.w + '-' + t.l + (t.t ? '-' + t.t : ''), phase: s.phase, mode: s.mode, titles: s.history.filter(function (h) { return h.champ === s.user; }).length };
+    return { nm: s.name || '', team: t.city + ' ' + t.name, id: s.user, logo: t.logo, c1: t.c1, c2: t.c2, season: s.season, rec: t.w + '-' + t.l + (t.t ? '-' + t.t : ''), phase: s.phase, mode: s.mode, nc: (s.ctrl || []).length, titles: s.history.filter(function (h) { return h.champ === s.user; }).length };
   }
   function saveNow() {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
@@ -94,10 +94,13 @@ var UI = (function () {
   function go(view, p) { st.view = view; st.p = p || {}; render(); window.scrollTo(0, 0); }
   function render() {
     var app = U.$('#app'), s = S();
+    if (s && !s.ctrl) s.ctrl = [s.user];
     if (st.view === 'title' || st.view === 'newgame' || !s) { app.innerHTML = V[st.view === 'newgame' ? 'newgame' : 'title'](st.p); return; }
     var t = s.teams[s.user];
     if (st.view === 'live') { app.innerHTML = '<main class="livem">' + V.live(st.p) + '</main>'; return; }
-    var head = '<header class="top" style="--tc:' + t.c1 + '">' + logo(s.user, 36) + '<div class="tinfo"><div class="tname">' + U.esc(t.city + ' ' + t.name) + '</div><div class="tsub">' + s.season + ' &middot; ' + rec(t) + ' &middot; ' + phaseName() + '</div></div></header>';
+    var multi = s.ctrl && s.ctrl.length > 1;
+    var head = '<header class="top' + (multi ? ' multi' : '') + '" style="--tc:' + t.c1 + '"' + (multi ? ' data-a="ctrlsw"' : '') + '>' + logo(s.user, 36) + '<div class="tinfo"><div class="tname">' + U.esc(t.city + ' ' + t.name) + '</div><div class="tsub">' + s.season + ' &middot; ' + rec(t) + ' &middot; ' + phaseName() + '</div></div>' +
+      (multi ? '<div class="swt"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 8h13l-4-4 M20 16H7l4 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>' + s.ctrl.length + ' TEAMS</span></div>' : '') + '</header>';
     var body = (V[st.view] || V.home)(st.p);
     var nav = s.phase === 'fantasy' || s.phase === 'tags' ? '' : '<nav class="tabs">' + TABS.map(function (x) { return '<button data-a="tab" data-v="' + x[0] + '" class="' + (st.view === x[0] ? 'on' : '') + '">' + icon(x[0]) + '<span>' + x[1] + '</span></button>'; }).join('') + '</nav>';
     app.innerHTML = head + '<main>' + body + '</main>' + nav;

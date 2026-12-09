@@ -324,7 +324,7 @@ var Sim = (function () {
     }
     [th, ta].forEach(function (t) { if (t.last.length > 6) t.last.shift(); });
     applyBox(g, false);
-    var mine = g.h === s.user || g.a === s.user;
+    var mine = g.h === s.user || g.a === s.user || (L.ctrl().length <= 6 && (L.isUser(g.h) || L.isUser(g.a)));
     s.games.push(compact(g, wk, mine));
     injuries(g);
   }
@@ -371,7 +371,7 @@ var Sim = (function () {
           if (U.rnd() < risk) {
             var wks = U.rnd() < 0.08 ? U.ri(8, 17) : U.rnd() < 0.35 ? U.ri(3, 6) : U.ri(1, 2);
             p.inj = wks;
-            if (wks >= 3 && (p.ovr >= 80 || tid === s.user)) L.news(L.shortName(tid) + ' ' + p.pos + ' ' + p.n + ' is hurt and out ' + wks + ' weeks' + (wks >= 8 ? ' (could be the season)' : '') + '.', tid === s.user ? 'you' : '');
+            if (wks >= 3 && (p.ovr >= 80 || L.isUser(tid))) L.news(L.shortName(tid) + ' ' + p.pos + ' ' + p.n + ' is hurt and out ' + wks + ' weeks' + (wks >= 8 ? ' (could be the season)' : '') + '.', L.isUser(tid) ? 'you' : '');
           }
         });
       });
@@ -458,7 +458,7 @@ var Sim = (function () {
   function finishPlayoffGame(pg, g) {
     pg.done = true; pg.hs = g.hs; pg.as = g.as; pg.ot = g.ot; pg.live = g.live; pg.set = g.set;
     applyBox(g, true);
-    var s = S(), mine = g.h === s.user || g.a === s.user;
+    var s = S(), mine = g.h === s.user || g.a === s.user || (L.ctrl().length <= 6 && (L.isUser(g.h) || L.isUser(g.a)));
     var c = compact(g, 'PO', mine); c.po = RNAME[pg.r]; s.games.push(c);
     var loser = g.hs > g.as ? g.a : g.h;
     ['AFC', 'NFC'].forEach(function (cf) { var i = s.po.alive[cf].indexOf(loser); if (i >= 0) s.po.alive[cf].splice(i, 1); });

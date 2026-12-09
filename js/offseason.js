@@ -75,7 +75,7 @@ var Off = (function () {
     var s = S(), n = s.fd.tags;
     L.teamIds().forEach(function (tid) {
       var t = L.team(tid); if (t.custom) return;
-      if (skipUser && tid === s.user) { t.tags = t.tags || L.roster(tid).sort(function (a, b) { return tagScore(b) - tagScore(a); }).slice(0, n).map(function (p) { return p.id; }); return; }
+      if (skipUser && L.isUser(tid)) { t.tags = t.tags || L.roster(tid).sort(function (a, b) { return tagScore(b) - tagScore(a); }).slice(0, n).map(function (p) { return p.id; }); return; }
       if (s.fd.type === 'expansion') t.tags = L.roster(tid).sort(function (a, b) { return tagScore(b) - tagScore(a); }).slice(0, n).map(function (p) { return p.id; });
       else t.tags = L.roster(tid).sort(function (a, b) { return tagScore(b) - tagScore(a); }).slice(0, n).map(function (p) { return p.id; });
     });
@@ -125,7 +125,7 @@ var Off = (function () {
     pool().slice(0, 140).forEach(function (p) { var sc = needScore(p, cur.t, 'fd'); if (sc > bs) { bs = sc; best = p; } });
     if (best) fdPick(best.id); else S().fd.i = S().fd.list.length, finishFantasy();
   }
-  function fdSimToUser() { var s = S(), g = 0; while (s.phase === 'fantasy' && fdCurrent() && fdCurrent().t !== s.user && g++ < 5000) cpuFdPick(); }
+  function fdSimToUser() { var s = S(), g = 0; while (s.phase === 'fantasy' && fdCurrent() && !L.isUser(fdCurrent().t) && g++ < 5000) cpuFdPick(); if (fdCurrent()) L.focus(fdCurrent().t); }
   function fdAutoAll() { var s = S(), g = 0; while (s.phase === 'fantasy' && fdCurrent() && g++ < 6000) cpuFdPick(); }
   function finishFantasy() {
     var s = S(), fd = s.fd;
@@ -144,13 +144,13 @@ var Off = (function () {
     s.phase = 'pre'; s.weekLabel = 'Preseason';
     if (freeAgents().length < 120) makeFiller(160 - freeAgents().length);
     makeDraftClass(s.season + 1);
-    L.teamIds().forEach(function (tid) { if (tid !== s.user) cutDown(tid, L.ROSTER_MAX); });
-    cpuFillRosters();
-    L.teamIds().forEach(function (tid) { if (tid !== s.user) capFix(tid, 2); });
-    cpuFillRosters();
+    L.teamIds().forEach(function (tid) { if (!L.isUser(tid)) cutDown(tid, L.ROSTER_MAX); });
+    cpuFillRosters(null, true);
+    L.teamIds().forEach(function (tid) { if (!L.isUser(tid)) capFix(tid, 2); });
+    cpuFillRosters(null, true);
     L.setStrategies();
     Trade.cpuOffseason(4);
-    cpuFillRosters();
+    cpuFillRosters(null, true);
   }
   function cutDown(tid, max) {
     var r = L.roster(tid);
@@ -202,10 +202,12 @@ var Off = (function () {
     }
   }
   // CPU teams sign cheap players when they get thin
-  function cpuFillRosters() {
+  // skipCtrl: leave every team you control alone (offseason). In season only the team on screen is skipped,
+  // so a team of yours that runs out of healthy QBs/players still gets an emergency signing.
+  function cpuFillRosters(only, skipCtrl) {
     var s = S();
-    L.teamIds().forEach(function (tid) {
-      if (tid === s.user) return;
+    (only || L.teamIds()).forEach(function (tid) {
+      if (!only && (tid === s.user || (skipCtrl && L.isUser(tid)))) return;
       var g = 0;
       while (L.roster(tid).length < L.ROSTER_MIN && g++ < 30) {
         var fas = freeAgents(); if (!fas.length) { makeFiller(40); fas = freeAgents(); }
@@ -225,13 +227,27 @@ var Off = (function () {
       });
     });
   }
+  // what stops a team you control from starting the season
+  function problem(tid) {
+    if (L.roster(tid).length > L.ROSTER_MAX) return 'Cut down to ' + L.ROSTER_MAX + ' players first (has ' + L.roster(tid).length + ').';
+    if (L.roster(tid).length < L.ROSTER_MIN) return 'Needs at least ' + L.ROSTER_MIN + ' players (has ' + L.roster(tid).length + ').';
+    if (L.capSpace(tid) < 0) return U.money(-L.capSpace(tid)) + ' over the cap. Cut, trade or restructure someone (or tap FIX MY CAP).';
+    return null;
+  }
+  function ctrlProblems() { return L.ctrl().map(function (tid) { return { tid: tid, msg: problem(tid) }; }).filter(function (x) { return x.msg; }); }
+  // CPU cleans up a team you control (only when you ask it to)
+  function cpuFix(tid) { cutDown(tid, L.ROSTER_MAX); if (problem(tid)) capCasualties(tid); for (var i = 0; i < 12 && problem(tid); i++) { capFix(tid, 0.5 + i * 0.5); cpuFillRosters([tid]); }
+    // last resort: cut the biggest savings (never the starting QB) until it fits
+    for (var j = 0; j < 15 && L.capSpace(tid) < 0; j++) {
+      var qb = L.byPos(tid).QB[0], c = L.roster(tid).filter(function (p) { return p !== qb && (p.sal[0] || 0) - deadIf(p) > L.minSal(0) + 0.3; }).sort(function (a, b) { return ((b.sal[0] || 0) - deadIf(b)) - ((a.sal[0] || 0) - deadIf(a)); })[0];
+      if (!c) break; release(c.id, true); cpuFillRosters([tid]);
+    }
+  }
   function startSeason() {
-    var s = S();
-    if (L.roster(s.user).length > L.ROSTER_MAX) return 'Cut down to ' + L.ROSTER_MAX + ' players first.';
-    if (L.roster(s.user).length < L.ROSTER_MIN) return 'You need at least ' + L.ROSTER_MIN + ' players.';
-    if (L.capSpace(s.user) < 0) return 'You are ' + U.money(-L.capSpace(s.user)) + ' over the cap. Cut, trade or restructure someone (or tap FIX MY CAP).';
-    L.teamIds().forEach(function (tid) { if (tid !== s.user) { cutDown(tid, L.ROSTER_MAX); capFix(tid, 0.5); } });
-    cpuFillRosters();
+    var s = S(), pr = ctrlProblems();
+    if (pr.length) { var me = pr.filter(function (x) { return x.tid === s.user; })[0]; return me ? me.msg : L.shortName(pr[0].tid) + ': ' + pr[0].msg; }
+    L.teamIds().forEach(function (tid) { if (!L.isUser(tid)) { cutDown(tid, L.ROSTER_MAX); capFix(tid, 0.5); } });
+    cpuFillRosters(null, true);
     if (s.lenNext) { s.len = s.lenNext; s.lenNext = null; }
     s.phase = 'regular';
     Sim.newSeason();
@@ -285,7 +301,7 @@ var Off = (function () {
     draftClass().slice(0, 60).forEach(function (p) { var sc = needScore(p, cur.h, 'draft') + (U.rnd() - 0.5) * 3; if (sc > bs) { bs = sc; best = p; } });
     if (best) draftPlayer(best.id); else { S().dr.i = S().dr.list.length; endDraft(); }
   }
-  function drSimToUser() { var s = S(), g = 0; while (s.phase === 'draft' && drCurrent() && drCurrent().h !== s.user && g++ < 400) cpuDraftPick(); }
+  function drSimToUser() { var s = S(), g = 0; while (s.phase === 'draft' && drCurrent() && !L.isUser(drCurrent().h) && g++ < 400) cpuDraftPick(); if (drCurrent()) L.focus(drCurrent().h); }
   function drAutoAll() { var s = S(), g = 0; while (s.phase === 'draft' && drCurrent() && g++ < 400) cpuDraftPick(); }
   function endDraft() {
     var s = S();
@@ -344,8 +360,8 @@ var Off = (function () {
     s.draftOrder = null;
     s.phase = 'resign'; s.weekLabel = 'Re-sign';
     L.setStrategies();
-    L.teamIds().forEach(function (tid) { if (tid !== s.user) capCasualties(tid); });
-    L.teamIds().forEach(function (tid) { if (tid !== s.user) capFix(tid, 4); });
+    L.teamIds().forEach(function (tid) { if (!L.isUser(tid)) capCasualties(tid); });
+    L.teamIds().forEach(function (tid) { if (!L.isUser(tid)) capFix(tid, 4); });
     expiring().forEach(setAsk);
     L.setStrategies();
   }
@@ -399,10 +415,10 @@ var Off = (function () {
     return null;
   }
   function letGo(pid) { var p = L.player(pid); if (!p) return; p.expiring = false; L.mv(p, 'FA'); p.sal = []; p.bon = []; setAsk(p); }
-  function cpuResign() {
+  function cpuResign(only) {
     var s = S();
-    L.teamIds().forEach(function (tid) {
-      if (tid === s.user) return;
+    (only || L.teamIds()).forEach(function (tid) {
+      if (!only && L.isUser(tid)) return;
       var t = L.team(tid);
       expiring(tid).forEach(function (p) {
         var ask = p.ask || setAsk(p), v = L.playerValue(p, tid);
@@ -424,7 +440,7 @@ var Off = (function () {
   function toFreeAgency() {
     var s = S();
     cpuResign();
-    expiring(s.user).forEach(function (p) { letGo(p.id); });
+    L.ctrl().forEach(function (tid) { expiring(tid).forEach(function (p) { letGo(p.id); }); });
     s.phase = 'fa'; s.faDay = 1; s.weekLabel = 'Free agency';
     freeAgents().forEach(function (p) { if (!p.ask) setAsk(p); });
     var top = freeAgents().slice(0, 3).map(function (p) { return p.n; });
@@ -444,7 +460,7 @@ var Off = (function () {
     return { ok: true };
   }
   function cpuFaDay() {
-    var s = S(), ids = U.shuffle(L.teamIds().filter(function (id) { return id !== s.user; }));
+    var s = S(), ids = U.shuffle(L.teamIds().filter(function (id) { return !L.isUser(id); }));
     var mult = { 1: 1, 2: 0.9, 3: 0.78 }[s.faDay] || 0.75;
     for (var pass = 0; pass < 3; pass++) ids.forEach(function (tid) {
       if (L.roster(tid).length >= 60) return;
@@ -469,5 +485,5 @@ var Off = (function () {
     setupFantasy: setupFantasy, autoTag: autoTag, beginFantasy: beginFantasy, pool: pool, fdCurrent: fdCurrent, fdPick: fdPick, cpuFdPick: cpuFdPick, fdSimToUser: fdSimToUser, fdAutoAll: fdAutoAll, tagScore: tagScore,
     preseason: preseason, canRestructure: canRestructure, restructure: restructure, capFix: capFix, cutDown: cutDown, deadIf: deadIf, release: release, cpuFillRosters: cpuFillRosters, startSeason: startSeason,
     startDraft: startDraft, drCurrent: drCurrent, draftPlayer: draftPlayer, cpuDraftPick: cpuDraftPick, drSimToUser: drSimToUser, drAutoAll: drAutoAll,
-    expiring: expiring, setAsk: setAsk, tagAmount: tagAmount, resign: resign, letGo: letGo, toFreeAgency: toFreeAgency, offer: offer, nextFaDay: nextFaDay };
+    problem: problem, ctrlProblems: ctrlProblems, cpuFix: cpuFix, cpuResign: cpuResign, expiring: expiring, setAsk: setAsk, tagAmount: tagAmount, resign: resign, letGo: letGo, toFreeAgency: toFreeAgency, offer: offer, nextFaDay: nextFaDay };
 })();
