@@ -643,3 +643,6 @@ button, .btn { clip-path: none; border-radius: 9px; letter-spacing: .06em; font-
 .sn2b span { font-family: var(--hd); font-weight: 700; font-size: 11px; letter-spacing: .14em; color: var(--dim); }
 .sn2b:active { background: #ff7a1a14; border-color: var(--gold); }
 .t2 .foot { opacity: .7; }
+.brand3 { display: flex; justify-content: center; margin: 14px 0 18px; }
+.brand3 .applogo { border-radius: 38px; box-shadow: 0 14px 40px #000d, 0 0 0 1px #ffffff1f; }
+.t2 .tchips { justify-content: center; }
