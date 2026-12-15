@@ -9,7 +9,13 @@
   function form(p) {
     var o = p || { n: '', pos: 'QB', age: 22, ovr: 80, pot: 90, spd: SPD.QB, num: 0 };
     var num = function (id, lbl, v, mn, mx) { return '<label>' + lbl + '<input type="number" inputmode="numeric" id="cp_' + id + '" min="' + mn + '" max="' + mx + '" value="' + v + '"></label>'; };
+    UI.st.cpPh = p && p.ph ? p.ph : null;
     var h = '<h3>' + (p ? 'EDIT PLAYER' : 'CREATE A PLAYER') + '</h3><div class="form cpf">' +
+      '<div class="cpph"><div id="cp_prev">' + phPrev() + '</div><div class="cpphb">' +
+      '<label class="btn sm gold">TAKE PHOTO<input type="file" accept="image/*" capture="user" data-ch="cpphoto" hidden></label>' +
+      '<label class="btn sm">CHOOSE PHOTO<input type="file" accept="image/*" data-ch="cpphoto" hidden></label>' +
+      '<button class="btn sm ghost" data-a="cpphdel">REMOVE</button></div></div>' +
+      '<div class="dim small">Profile pic stays on this phone only. It is never uploaded or sent anywhere.</div>' +
       '<label>NAME<input id="cp_n" maxlength="24" value="' + U.esc(o.n) + '" placeholder="Trey Howard"></label>' +
       '<div class="lbl">POSITION</div><div class="seg cpos">' + POS.map(function (x) { return '<button data-a="cppos" data-p="' + x + '" class="sm2 ' + (o.pos === x ? 'on' : '') + '">' + x + '</button>'; }).join('') + '</div>' +
       '<div class="cpg">' + num('ovr', 'OVERALL', o.ovr, 40, 99) + num('pot', 'POTENTIAL', o.pot, 40, 99) + num('age', 'AGE', o.age, 18, 45) + num('spd', 'SPEED', o.spd, 40, 99) + num('num', 'JERSEY #', o.num || '', 0, 99) +
@@ -18,6 +24,23 @@
       '</div><div class="row"><button class="btn gold" data-a="cpsave"' + (p ? ' data-id="' + p.id + '"' : '') + '>' + (p ? 'SAVE CHANGES' : 'ADD TO MY TEAM') + '</button><button class="btn ghost" data-a="close">CANCEL</button></div>';
     UI.modal(h);
   }
+  function phPrev() { var ph = UI.st.cpPh; return ph ? '<img class="cpimg" src="' + ph + '" alt="">' : '<div class="cpimg none">NO PHOTO</div>'; }
+  function drawPrev() { var el = U.$('#cp_prev'); if (el) el.innerHTML = phPrev(); }
+  // shrink to a small square (center crop) so it fits in the save
+  A.cpphoto = function (d, el) {
+    var f = el.files && el.files[0]; if (!f) return;
+    var url = URL.createObjectURL(f), img = new Image();
+    img.onload = function () {
+      var S2 = 160, c = document.createElement('canvas'); c.width = c.height = S2;
+      var m = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - m) / 2, sy = (img.naturalHeight - m) / 2;
+      c.getContext('2d').drawImage(img, sx, sy, m, m, 0, 0, S2, S2);
+      URL.revokeObjectURL(url); el.value = '';
+      UI.st.cpPh = c.toDataURL('image/jpeg', 0.78); drawPrev();
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); el.value = ''; U.toast('Could not open that picture.'); };
+    img.src = url;
+  };
+  A.cpphdel = function () { UI.st.cpPh = null; drawPrev(); };
   A.cpnew = function () { form(null); };
   A.cpedit = function (d) { var p = L.player(+d.id); if (p) form(p); };
   A.cppos = function (d, el) {
@@ -38,6 +61,7 @@
     if (d.id) {
       var p = L.player(+d.id); if (!p) return;
       p.n = name; p.ovr = ovr; p.pot = pot; p.age = age; p.spd = spd; p.num = num;
+      if (UI.st.cpPh) p.ph = UI.st.cpPh; else delete p.ph;
       if (p.pos !== pos) { p.pos = pos; p.sp = pos; var t = L.team(p.t); if (t && t.depth) Object.keys(t.depth).forEach(function (k) { t.depth[k] = t.depth[k].filter(function (x) { return x !== p.id; }); }); }
       delete p.scout;
       L.dirty(); UI.closeModal(); UI.save(); UI.render(); U.toast(name + ' updated.');
@@ -46,7 +70,7 @@
     var yrs = clamp(U.$('#cp_yrs').value, 1, 5, 3), sal = [];
     for (var i = 0; i < yrs; i++) sal.push(L.minSal(0));
     var np = Off.newPlayer({ n: name, t: s.user, pos: pos, ovr: ovr, pot: pot, age: age, spd: spd, num: num, sal: sal, exp: Math.max(0, age - 22) });
-    np.cust = 1;
+    np.cust = 1; if (UI.st.cpPh) np.ph = UI.st.cpPh;
     L.dirty();
     (s.news = s.news || []).unshift({ d: 'Signing', m: L.teamName(s.user) + ' sign ' + pos + ' ' + name + ' (' + ovr + ').', k: 'you' });
     UI.closeModal(); UI.save(); UI.render();

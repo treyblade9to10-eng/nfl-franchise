@@ -52,6 +52,7 @@ var UI = (function () {
     var t = S().teams[p.t], c = t ? t.c1 : '#2a3340';
     var ini = p.n.split(' ').map(function (w) { return w[0]; }).slice(0, 2).join('');
     var fb = '<span class="face ini" style="width:' + size + 'px;height:' + size + 'px;background:' + c + '">' + U.esc(ini) + '</span>';
+    if (p.ph) return '<span class="face" style="width:' + size + 'px;height:' + size + 'px;background:' + c + '"><img class="own" src="' + p.ph + '" alt=""></span>';
     if (!p.hs) return fb;
     return '<span class="face" style="width:' + size + 'px;height:' + size + 'px;background:' + c + '"><img loading="lazy" src="https://a.espncdn.com/i/headshots/nfl/players/full/' + p.hs + '.png" onerror="this.remove()" alt=""></span>';
   }
