@@ -45,10 +45,27 @@ var Trade = (function () {
     tr.apk.forEach(function (id) { pk(id).h = tr.b; });
     tr.bpk.forEach(function (id) { pk(id).h = tr.a; });
     [tr.a, tr.b].forEach(function (tid) { var t = L.team(tid); if (t.depth) Object.keys(t.depth).forEach(function (k) { t.depth[k] = t.depth[k].filter(function (x) { var p = L.player(x); return p && p.t === tid; }); }); });
-    var desc = describe(tr);
-    s.tradeLog.unshift({ season: s.season, d: s.weekLabel, txt: desc, a: tr.a, b: tr.b });
+    // commissioner deals: a new arrival goes where his overall says, not behind an old custom depth chart
+    if (s.comm) tr.ap.concat(tr.bp).forEach(function (id) { var p = L.player(id), t = L.team(p.t); if (t.depth) delete t.depth[p.pos]; });
+    var desc = describe(tr), ent = { season: s.season, d: s.weekLabel, txt: desc, a: tr.a, b: tr.b };
+    if (s.comm) { ent.id = s.nextTr = (s.nextTr || 0) + 1; ent.tr = { a: tr.a, b: tr.b, ap: tr.ap.slice(), bp: tr.bp.slice(), apk: tr.apk.slice(), bpk: tr.bpk.slice() }; if (tr.by) ent.by = tr.by; }
+    s.tradeLog.unshift(ent);
     if (s.tradeLog.length > 120) s.tradeLog.length = 120;
     L.news('TRADE: ' + desc, (L.isUser(tr.a) || L.isUser(tr.b)) ? 'you' : 'trade');
+  }
+  // commissioner: undo a trade if everyone and every pick is still where the deal sent them
+  function canVeto(e) {
+    var t = e && e.tr; if (!t || e.veto) return false;
+    return t.ap.every(function (id) { var p = L.player(id); return p && p.t === t.b; }) && t.bp.every(function (id) { var p = L.player(id); return p && p.t === t.a; }) &&
+      t.apk.every(function (id) { var k = pk(id); return k && k.h === t.b; }) && t.bpk.every(function (id) { var k = pk(id); return k && k.h === t.a; });
+  }
+  function veto(e) {
+    if (!canVeto(e)) return false;
+    var t = e.tr;
+    t.ap.forEach(function (id) { L.mv(L.player(id), t.a); }); t.bp.forEach(function (id) { L.mv(L.player(id), t.b); });
+    t.apk.forEach(function (id) { pk(id).h = t.a; }); t.bpk.forEach(function (id) { pk(id).h = t.b; });
+    e.veto = 1; L.news('VETOED: the commissioner cancels the ' + L.shortName(t.a) + ' and ' + L.shortName(t.b) + ' trade.', 'big');
+    return true;
   }
   function describe(tr) {
     function side(pl, pks) { return pl.map(function (id) { var p = L.player(id); return p.pos + ' ' + p.n; }).concat(pks.map(function (id) { return L.pickLabel(pk(id)); })).join(', ') || 'nothing'; }
@@ -123,8 +140,9 @@ var Trade = (function () {
   // Rebuilding teams sell their older players. Contenders buy, and also fill
   // holes in their starting lineup. Runs every week before the deadline and a
   // few times in the offseason (draft, free agency, preseason).
-  function cpuWeekly() { var n = 0; for (var k = 0; k < 6; k++) if (U.rnd() < 0.5 && cpuTry()) n++; return n; }
-  function cpuOffseason(times) { var n = 0; for (var k = 0; k < (times || 4); k++) if (cpuTry() && ++n >= 4) break; return n; }
+  function cpuOff() { var s = S(); return s.comm && s.rules && !s.rules.cpuTrades; }
+  function cpuWeekly() { var n = 0; if (cpuOff()) return 0; for (var k = 0; k < 6; k++) if (U.rnd() < 0.5 && cpuTry()) n++; return n; }
+  function cpuOffseason(times) { var n = 0; if (cpuOff()) return 0; for (var k = 0; k < (times || 4); k++) if (cpuTry() && ++n >= 4) break; return n; }
   function cpuIds() { var s = S(); return L.teamIds().filter(function (id) { return !L.isUser(id); }); }
   function sellable(p) { return p.pos !== 'K' && p.pos !== 'P' && p.pos !== 'LS' && p.traded !== S().season && !(p.inj > 4); }
   function cpuTry() { return U.rnd() < 0.65 ? cpuSell() : cpuFill(); }
@@ -179,5 +197,5 @@ var Trade = (function () {
     var p = U.pick(mine), offs = offersFor([p.id], []);
     return offs[0] || null;
   }
-  return { validate: validate, evaluate: evaluate, execute: execute, describe: describe, offersFor: offersFor, whatTheyWant: whatTheyWant, cpuWeekly: cpuWeekly, cpuOffseason: cpuOffseason, incomingOffer: incomingOffer, pk: pk, salOf: salOf, buildOffer: buildOffer };
+  return { canVeto: canVeto, veto: veto, validate: validate, evaluate: evaluate, execute: execute, describe: describe, offersFor: offersFor, whatTheyWant: whatTheyWant, cpuWeekly: cpuWeekly, cpuOffseason: cpuOffseason, incomingOffer: incomingOffer, pk: pk, salOf: salOf, buildOffer: buildOffer };
 })();

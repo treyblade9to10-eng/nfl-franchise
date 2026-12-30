@@ -30,8 +30,10 @@ var L = (function () {
 
   function team(id) { return S().teams[id]; }
   // teams the player controls (s.user = the one on screen right now)
-  function ctrl() { var s = S(); if (!s.ctrl || !s.ctrl.length) s.ctrl = [s.user]; if (s.ctrl.indexOf(s.user) < 0) s.ctrl.unshift(s.user); return s.ctrl; }
-  function isUser(tid) { var s = S(); return tid === s.user || (!!s.ctrl && s.ctrl.indexOf(tid) >= 0); }
+  // commissioner mode (s.comm): nobody is "your team"; s.user is only the team you are looking at
+  function mine(tid) { return !S().comm && tid === S().user; }
+  function ctrl() { var s = S(); if (s.comm) return []; if (!s.ctrl || !s.ctrl.length) s.ctrl = [s.user]; if (s.ctrl.indexOf(s.user) < 0) s.ctrl.unshift(s.user); return s.ctrl; }
+  function isUser(tid) { var s = S(); if (s.comm) return false; return tid === s.user || (!!s.ctrl && s.ctrl.indexOf(tid) >= 0); }
   function focus(tid) { if (isUser(tid)) S().user = tid; }
   function teamIds() { return Object.keys(S().teams); }
   function player(id) { return S().players[id]; }
@@ -58,10 +60,10 @@ var L = (function () {
   // ---------- depth chart ----------
   function group(pos) { return OFF.indexOf(pos) >= 0 ? 'OFF' : DEF.indexOf(pos) >= 0 ? 'DEF' : 'ST'; }
   function byPos(tid) {
-    var t = team(tid), out = {}, r = roster(tid);
+    var s = S(), t = team(tid), out = {}, r = roster(tid);
     ALLPOS.forEach(function (p) { out[p] = []; });
     r.forEach(function (p) { (out[p.pos] = out[p.pos] || []).push(p); });
-    var dc = (isUser(tid) && t.depth) || {};
+    var dc = ((s.comm || isUser(tid)) && t.depth) || {};
     ALLPOS.forEach(function (pos) {
       var order = dc[pos] || [];
       out[pos].sort(function (a, b) {
@@ -188,7 +190,8 @@ var L = (function () {
     for (var y = s.season + 1; y <= s.season + PICK_YEARS; y++) addPicksForYear(y);
     setStrategies();
     s.ctrl = [s.user];
-    news('Welcome to the ' + s.season + ' season. You run the ' + teamName(s.user) + '.', 'big');
+    if (o.mode === 'commish') { s.comm = 1; s.rules = { cap: false, cpuTrades: true, deadline: false, injuries: true }; news('You are the commissioner. The ' + s.season + ' league is yours to run.', 'big'); }
+    else news('Welcome to the ' + s.season + ' season. You run the ' + teamName(s.user) + '.', 'big');
     if (o.draft) Off.setupFantasy(o.draft); // fantasy / expansion draft first
     else Off.preseason();
     return s;
@@ -201,6 +204,6 @@ var L = (function () {
     ratingsFrom: ratingsFrom, team: team, teamIds: teamIds, player: player, roster: roster, dirty: dirty, mv: mv, payroll: payroll, deadNow: deadNow, capSpace: capSpace, rosterMax: rosterMax,
     group: group, byPos: byPos, setDepth: setDepth, starters: starters, ratings: ratings, teamRating: teamRating, ovrRank: ovrRank, setStrategies: setStrategies,
     apy: apy, peakAge: peakAge, effRating: effRating, playerValue: playerValue, jj: jj, projSlot: projSlot, pickOverall: pickOverall, pickValue: pickValue, pickLabel: pickLabel, picksOf: picksOf, addPicksForYear: addPicksForYear,
-    ctrl: ctrl, isUser: isUser, focus: focus, news: news, blankStats: blankStats, teamName: teamName, shortName: shortName, newLeague: newLeague
+    mine: mine, ctrl: ctrl, isUser: isUser, focus: focus, news: news, blankStats: blankStats, teamName: teamName, shortName: shortName, newLeague: newLeague
   };
 })();

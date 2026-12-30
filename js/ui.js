@@ -12,6 +12,7 @@ var UI = (function () {
   var META = 'nflr_meta_', saveTimer = null;
   function meta(s) {
     var t = s.teams[s.user];
+    if (s.comm) return { nm: s.name || '', team: 'NFL Commissioner', id: 'NFL', logo: 'icons/icon-192.png', c1: '#12357e', c2: '#ffffff', season: s.season, rec: s.phase === 'regular' ? 'Week ' + (s.week + 1) : ({ pre: 'Preseason', playoffs: 'Playoffs', draft: 'Draft', resign: 'Re-sign', fa: 'Free agency', fantasy: 'Fantasy draft' }[s.phase] || ''), phase: s.phase, mode: s.mode, comm: 1, nc: 0, titles: 0 };
     return { nm: s.name || '', team: t.city + ' ' + t.name, id: s.user, logo: t.logo, c1: t.c1, c2: t.c2, season: s.season, rec: t.w + '-' + t.l + (t.t ? '-' + t.t : ''), phase: s.phase, mode: s.mode, nc: (s.ctrl || []).length, titles: s.history.filter(function (h) { return h.champ === s.user; }).length };
   }
   function saveNow() {
@@ -58,7 +59,7 @@ var UI = (function () {
   }
   function ovrTag(v, cls) { var k = v >= 90 ? 'o5' : v >= 84 ? 'o4' : v >= 77 ? 'o3' : v >= 70 ? 'o2' : 'o1'; return '<span class="ovr ' + k + ' ' + (cls || '') + '">' + v + '</span>'; }
   function contractStr(p) { return p.sal && p.sal.length ? U.money(p.sal[0] || p.sal[1] || 0) + ' <span class="dim">x' + p.sal.filter(function (x) { return x > 0; }).length + '</span>' : (p.expiring ? '<span class="gold">EXPIRING</span>' : '<span class="dim">-</span>'); }
-  function injTag(p) { return p.inj > 0 ? '<span class="inj">OUT ' + p.inj + 'W</span>' : ''; }
+  function injTag(p) { return p.inj > 0 ? '<span class="inj">' + (p.susp ? 'SUSP ' : 'OUT ') + p.inj + 'W</span>' : ''; }
   function potStr(p) { return p.scout ? p.scout[0] + '-' + p.scout[1] : p.pot; }
   function statLine(p, st) {
     st = st || p.st; if (!st || !st.g) return '<span class="dim">-</span>';
@@ -91,6 +92,7 @@ var UI = (function () {
   function rec(t) { return t.w + '-' + t.l + (t.t ? '-' + t.t : ''); }
 
   // ---------- render ----------
+  var CTABS = [['home', 'GAMES'], ['roster', 'TEAMS'], ['trade', 'TRADE'], ['league', 'LEAGUE'], ['office', 'OFFICE']];
   var TABS = [['home', 'HOME'], ['roster', 'ROSTER'], ['trade', 'TRADE'], ['picks', 'PICKS'], ['league', 'LEAGUE'], ['more', 'MORE']];
   function go(view, p) { st.view = view; st.p = p || {}; render(); window.scrollTo(0, 0); }
   function render() {
@@ -99,17 +101,19 @@ var UI = (function () {
     if (st.view === 'title' || st.view === 'newgame' || !s) { app.innerHTML = V[st.view === 'newgame' ? 'newgame' : 'title'](st.p); return; }
     var t = s.teams[s.user];
     if (st.view === 'live') { app.innerHTML = '<main class="livem">' + V.live(st.p) + '</main>'; return; }
-    var multi = s.ctrl && s.ctrl.length > 1;
+    var multi = !s.comm && s.ctrl && s.ctrl.length > 1;
     var head = '<header class="top' + (multi ? ' multi' : '') + '" style="--tc:' + t.c1 + '"' + (multi ? ' data-a="ctrlsw"' : '') + '>' + logo(s.user, 36) + '<div class="tinfo"><div class="tname">' + U.esc(t.city + ' ' + t.name) + '</div><div class="tsub">' + s.season + ' &middot; ' + rec(t) + ' &middot; ' + phaseName() + '</div></div>' +
       (multi ? '<div class="swt"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 8h13l-4-4 M20 16H7l4 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>' + s.ctrl.length + ' TEAMS</span></div>' : '') + '</header>';
+    if (s.comm) head = UI.commHead();
     var body = (V[st.view] || V.home)(st.p);
-    var nav = s.phase === 'fantasy' || s.phase === 'tags' ? '' : '<nav class="tabs">' + TABS.map(function (x) { return '<button data-a="tab" data-v="' + x[0] + '" class="' + (st.view === x[0] ? 'on' : '') + '">' + icon(x[0]) + '<span>' + x[1] + '</span></button>'; }).join('') + '</nav>';
+    var nav = s.phase === 'fantasy' || s.phase === 'tags' ? '' : '<nav class="tabs">' + (s.comm ? CTABS : TABS).map(function (x) { return '<button data-a="tab" data-v="' + x[0] + '" class="' + (st.view === x[0] ? 'on' : '') + '">' + icon(x[0]) + '<span>' + x[1] + '</span></button>'; }).join('') + '</nav>';
     app.innerHTML = head + '<main>' + body + '</main>' + nav;
   }
   function icon(k) {
     var d = {
       home: 'M3 11 L12 3 L21 11 V21 H14 V15 H10 V21 H3 Z', roster: 'M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M3 21c0-5 4-8 9-8s9 3 9 8z',
       trade: 'M4 8h13l-4-4 M20 16H7l4 4', picks: 'M5 4h14v16H5z M9 9h6 M9 13h6 M9 17h3',
+      office: 'M4 21h16 M6 21V10 M10 21V10 M14 21V10 M18 21V10 M3 10h18L12 3z',
       league: 'M4 20V10 M10 20V4 M16 20v-7 M22 20H2', more: 'M5 12h.01 M12 12h.01 M19 12h.01'
     }[k];
     return '<svg viewBox="0 0 24 24" width="20" height="20"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -118,7 +122,7 @@ var UI = (function () {
   // ---------- title ----------
   V.title = function () {
     var h = '<div class="title t2"><div class="brand3"><img class="applogo" src="icons/icon-512.png?v=3" width="168" height="168" alt="NFL Rebuilder"></div>' +
-      '<div class="tchips"><span>REAL ROSTERS</span><span>MADDEN 27 RATINGS</span><span>REAL CONTRACTS</span><span>$301.2M CAP</span></div>';
+      '<div class="tchips"><span>REAL ROSTERS</span><span>MADDEN 27 WEEK 15 RATINGS</span><span>REAL CONTRACTS</span><span>$301.2M CAP</span></div>';
     var used = '', empty = [];
     for (var i = 1; i <= SLOTS; i++) {
       var info = slotInfo(i);
@@ -132,7 +136,7 @@ var UI = (function () {
     if (empty.length) h += '<div class="tsh">START A NEW GAME</div><div class="slotnew2">' + empty.map(function (i) { return '<button class="sn2b" data-a="newgame" data-slot="' + i + '"><i>+</i><b>NEW GAME</b><span>SLOT ' + i + '</span></button>'; }).join('') + '</div>';
     if (used) h += '<div class="tsh">MOVE YOUR SAVES</div><div class="bkrow"><button class="btn gold" data-a="bkall">BACKUP ALL SAVES</button><label class="btn">RESTORE BACKUP<input type="file" accept=".json,.nflr,application/json,text/plain" data-ch="bkfile" hidden></label></div><div class="dim small bkhint">Saves live inside this app. Backup makes one file with all of them (save it to Files). Restore puts them back, in this app or a new Home Screen app.</div>';
     else h += '<div class="bkrow"><label class="btn">RESTORE BACKUP<input type="file" accept=".json,.nflr,application/json,text/plain" data-ch="bkfile" hidden></label></div>';
-    h += '<div class="foot dim">Ratings: Madden 27 (EA, Nov 4 2026). Contracts and dead money: OverTheCap. Rosters and headshots: ESPN. The 2027 draft has real top prospects (our own ratings). Later draft classes and extra free agents are made-up players. Fan-made, not affiliated with the NFL or EA.</div></div>';
+    h += '<div class="foot dim">Ratings: Madden 27 Week 15 (EA). Rosters updated Dec 30 2026; new rosters show up in new games. Contracts and dead money: OverTheCap. Rosters and headshots: ESPN. The 2027 draft has real top prospects (our own ratings). Later draft classes and extra free agents are made-up players. Fan-made, not affiliated with the NFL or EA.</div></div>';
     return h;
   };
   // ---------- backup / restore (move saves to a new Home Screen app) ----------
@@ -220,7 +224,8 @@ var UI = (function () {
     if (p.step === 'mode') {
       h += '<h2>NEW GAME &middot; SLOT ' + p.slot + '</h2><div class="modes">' +
         '<button class="mode" data-a="ngmode" data-m="control"><div class="mt">CONTROL A TEAM</div><div class="md">Take over a real NFL team: real roster, real contracts, real cap and its draft picks. Or reset the league with a fantasy draft.</div></button>' +
-        '<button class="mode" data-a="ngmode" data-m="create"><div class="mt">CREATE A TEAM</div><div class="md">Make your own franchise (name, colors, division). Build it in a fantasy draft or an expansion draft.</div></button></div>';
+        '<button class="mode" data-a="ngmode" data-m="create"><div class="mt">CREATE A TEAM</div><div class="md">Make your own franchise (name, colors, division). Build it in a fantasy draft or an expansion draft.</div></button>' +
+        '<button class="mode commish" data-a="ngmode" data-m="commish"><div class="mt">COMMISSIONER <span class="newt">NEW</span></div><div class="md">Run the whole NFL. Play, watch or sim every single game, make any trade between any two teams, move and suspend players, and set the league rules.</div></button></div>';
     } else if (p.step === 'control') {
       h += '<h2>PICK YOUR TEAM</h2>' + lenPick(p) + draftPick(p, false);
       ['AFC', 'NFC'].forEach(function (c) {
@@ -234,6 +239,9 @@ var UI = (function () {
       });
       var tn = p.team ? NFL_TEAMS.filter(function (t) { return t.id === p.team; })[0] : null;
       h += '<div class="stick"><button class="btn gold big" data-a="ngstart" ' + (p.team ? '' : 'disabled') + '>' + (tn ? 'START WITH THE ' + U.esc(tn.name.toUpperCase()) : 'PICK A TEAM') + '</button></div>';
+    } else if (p.step === 'commish') {
+      h += '<h2>COMMISSIONER</h2><div class="card small">You don\'t own a team. All 32 run themselves, and you step in whenever you want.</div>' + lenPick(p) + draftPick(p, false).replace('You and every team tag franchise players to keep.', 'Every team tags franchise players to keep.') +
+        '<div class="stick"><button class="btn gold big" data-a="ngcommish">START THE LEAGUE</button></div>';
     } else if (p.step === 'create') {
       var c = p.c || (p.c = { city: '', name: '', id: '', c1: '#0b162a', c2: '#ffb612', conf: 'NFC', div: 'North' });
       h += '<h2>CREATE YOUR TEAM</h2><div class="form">' +
@@ -274,6 +282,10 @@ var UI = (function () {
   A.ngstart = function () {
     if (!st.p.team) return;
     L.newLeague({ mode: 'control', team: st.p.team, slot: st.p.slot, len: st.p.len || 17, draft: draftOpt(false) });
+    save(); go('home');
+  };
+  A.ngcommish = function () {
+    L.newLeague({ mode: 'commish', team: NFL_TEAMS[0].id, slot: st.p.slot, len: st.p.len || 17, draft: draftOpt(false) });
     save(); go('home');
   };
   A.ngcreate = function () {

@@ -3,7 +3,7 @@
   var A = UI.A, V = UI.V;
   function S() { return G.S; }
   function P() { var p = UI.st.p; ['ap', 'bp', 'apk', 'bpk'].forEach(function (k) { p[k] = (p[k] || []).slice(); }); return p; }
-  function cur() { var p = UI.st.p; return { a: S().user, b: p.b, ap: p.ap || [], bp: p.bp || [], apk: p.apk || [], bpk: p.bpk || [] }; }
+  function cur() { var p = UI.st.p; return { a: S().comm ? p.a : S().user, b: p.b, ap: p.ap || [], bp: p.bp || [], apk: p.apk || [], bpk: p.bpk || [] }; }
   function pickProj(pk) { var n = L.pickOverall(pk); return '#' + n + ' overall'; }
 
   function partnerBar(p) {
@@ -26,7 +26,7 @@
     return h + '</div>';
   }
   V.trade = function (p) {
-    var s = S(); P();
+    var s = S(); P(); if (s.comm) return V.ctrade(p, column);
     if (!Sim.tradeOpen()) return '<h2>TRADES</h2><div class="card">' + (s.phase === 'regular' ? 'The trade deadline has passed. Trades open again at the draft.' : s.phase === 'playoffs' ? 'No trades during the playoffs. They open again at the draft.' : 'Trades are closed right now.') + '</div>';
     var h = '<div class="hrow"><h2>TRADE</h2><button class="btn ghost sm" data-a="tclear">RESET</button></div>' + partnerBar(p);
     if (p.find && !p.b) {
@@ -63,9 +63,9 @@
   var pk = { k: 'a', m: 'p', f: 'ALL' };
   var FILT = { ALL: null, OFF: L.OFF, DEF: L.DEF, QB: ['QB'], SKILL: ['RB', 'WR', 'TE', 'FB'], OL: ['OT', 'G', 'C'], FRONT: ['EDGE', 'DT', 'LB'], DB: ['CB', 'S'], ST: L.ST };
   function sheet() {
-    var s = S(), p = UI.st.p, tid = pk.k === 'a' ? s.user : p.b;
+    var s = S(), p = UI.st.p, tid = pk.k === 'a' ? (s.comm ? p.a : s.user) : p.b;
     var sel = pk.m === 'p' ? p[pk.k + 'p'] : p[pk.k + 'pk'];
-    var h = '<div class="sheethead"><h3>' + (pk.k === 'a' ? 'ADD FROM YOUR TEAM' : 'ADD FROM ' + U.esc(L.shortName(tid).toUpperCase())) + '</h3><button class="btn gold sm" data-a="tdone">DONE</button></div>';
+    var h = '<div class="sheethead"><h3>' + (pk.k === 'a' && !s.comm ? 'ADD FROM YOUR TEAM' : 'ADD FROM ' + U.esc(L.shortName(tid).toUpperCase())) + '</h3><button class="btn gold sm" data-a="tdone">DONE</button></div>';
     h += '<div class="seg"><button data-a="tsm" data-m="p" class="' + (pk.m === 'p' ? 'on' : '') + '">PLAYERS</button><button data-a="tsm" data-m="k" class="' + (pk.m === 'k' ? 'on' : '') + '">PICKS</button></div>';
     if (pk.m === 'p') h += '<div class="chips">' + Object.keys(FILT).map(function (x) { return '<button class="chip ' + (pk.f === x ? 'on' : '') + '" data-a="tsf" data-f="' + x + '">' + x + '</button>'; }).join('') + '</div>';
     h += '<div class="sheetlist">';
@@ -122,17 +122,17 @@
 
   // ---------- picks ----------
   V.picks = function () {
-    var s = S(), mine = L.picksOf(s.user), h = '<h2>DRAFT PICKS</h2>';
+    var s = S(), mine = L.picksOf(s.user), h = (s.comm ? UI.commPick() : '') + '<h2>DRAFT PICKS</h2>';
     h += '<div class="dim small">All 7 rounds of the next ' + L.PICK_YEARS + ' drafts. Projected spots use the standings now and team strength for later years. Every team starts with its own picks.</div>';
     var years = {}; mine.forEach(function (k) { (years[k.y] = years[k.y] || []).push(k); });
-    if (!mine.length) h += '<div class="card dim">You have no picks. Trade for some!</div>';
+    if (!mine.length) h += '<div class="card dim">No picks left.</div>';
     Object.keys(years).forEach(function (y) {
       h += '<div class="card"><div class="lbl">' + y + ' DRAFT</div>' + years[y].map(function (k) {
         return '<div class="pk">' + UI.logo(k.o, 28) + '<div class="pmain"><div class="pname">' + U.ord(k.r) + ' round' + (k.o !== s.user ? ' <span class="dim">(from ' + U.esc(L.shortName(k.o)) + ')</span>' : '') + '</div><div class="psub">Projected ' + pickProj(k) + ' &middot; value ' + L.pickValue(k, s.user).toFixed(1) + '</div></div></div>';
       }).join('') + '</div>';
     });
     var owed = s.picks.filter(function (k) { return k.o === s.user && k.h !== s.user; });
-    if (owed.length) h += '<div class="card"><div class="lbl">YOUR PICKS OTHER TEAMS OWN</div>' + owed.map(function (k) { return '<div class="pk">' + UI.logo(k.h, 26) + '<div class="pmain"><div class="pname">' + k.y + ' ' + U.ord(k.r) + '</div><div class="psub">owned by ' + U.esc(L.teamName(k.h)) + '</div></div></div>'; }).join('') + '</div>';
+    if (owed.length) h += '<div class="card"><div class="lbl">' + (s.comm ? 'THEIR' : 'YOUR') + ' PICKS OTHER TEAMS OWN</div>' + owed.map(function (k) { return '<div class="pk">' + UI.logo(k.h, 26) + '<div class="pmain"><div class="pname">' + k.y + ' ' + U.ord(k.r) + '</div><div class="psub">owned by ' + U.esc(L.teamName(k.h)) + '</div></div></div>'; }).join('') + '</div>';
     if (Sim.tradeOpen()) h += '<button class="btn gold wide" data-a="tab" data-v="trade">TRADE PICKS</button>';
     return h;
   };

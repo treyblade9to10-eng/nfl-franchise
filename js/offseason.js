@@ -66,7 +66,7 @@ var Off = (function () {
   function setupFantasy(o) {
     var s = S();
     s.fd = { type: o.type, tags: o.tags, log: [], i: 0, list: [], taken: {} };
-    if (o.type === 'fantasy' && s.mode === 'control' && o.tags > 0) { s.phase = 'tags'; autoTag(true); return; }
+    if (o.type === 'fantasy' && s.mode === 'control' && !s.comm && o.tags > 0) { s.phase = 'tags'; autoTag(true); return; }
     autoTag(false);
     beginFantasy();
   }
@@ -149,7 +149,7 @@ var Off = (function () {
     L.teamIds().forEach(function (tid) { if (!L.isUser(tid)) capFix(tid, 2); });
     cpuFillRosters(null, true);
     L.setStrategies();
-    Trade.cpuOffseason(4);
+    if (s.season > L.FIRST_SEASON) Trade.cpuOffseason(4); // year one opens with the real rosters
     cpuFillRosters(null, true);
   }
   function cutDown(tid, max) {
@@ -169,7 +169,7 @@ var Off = (function () {
     var t = L.team(p.t); if (!t) return 'Not on a team.';
     var dead = deadIf(p);
     if (dead > 0.01) { t.dead = t.dead || []; t.dead.push({ n: p.n, y: s.season + (s.phase === 'draft' ? 1 : 0), amt: dead }); }
-    if (!quiet || p.t === s.user) L.news((p.t === s.user ? 'You release ' : L.shortName(p.t) + ' release ') + p.pos + ' ' + p.n + (dead > 0.5 ? ' (' + U.money(dead) + ' dead money)' : '') + '.', p.t === s.user ? 'you' : '');
+    if (!quiet || L.mine(p.t)) L.news((L.mine(p.t) ? 'You release ' : L.shortName(p.t) + ' release ') + p.pos + ' ' + p.n + (dead > 0.5 ? ' (' + U.money(dead) + ' dead money)' : '') + '.', L.mine(p.t) ? 'you' : '');
     L.mv(p, 'FA'); p.sal = []; p.bon = []; delete p.ask;
     if (t.depth) Object.keys(t.depth).forEach(function (k) { t.depth[k] = t.depth[k].filter(function (x) { return x !== pid; }); });
     return null;
@@ -185,7 +185,7 @@ var Off = (function () {
     return Math.round((conv - per) * 100) / 100;
   }
   function capFix(tid, buffer) {
-    var g = 0;
+    var g = 0, s = S(); if (s.comm && s.rules && !s.rules.cap) return; // commissioner turned the cap off
     while (L.capSpace(tid) < buffer && g++ < 12) {
       var r = L.roster(tid).filter(canRestructure).sort(function (a, b) { return b.sal[0] - a.sal[0]; });
       if (r.length) { restructure(r[0].id); continue; }
@@ -207,7 +207,7 @@ var Off = (function () {
   function cpuFillRosters(only, skipCtrl) {
     var s = S();
     (only || L.teamIds()).forEach(function (tid) {
-      if (!only && (tid === s.user || (skipCtrl && L.isUser(tid)))) return;
+      if (!only && (L.mine(tid) || (skipCtrl && L.isUser(tid)))) return;
       var g = 0;
       while (L.roster(tid).length < L.ROSTER_MIN && g++ < 30) {
         var fas = freeAgents(); if (!fas.length) { makeFiller(40); fas = freeAgents(); }
@@ -278,8 +278,8 @@ var Off = (function () {
     s.dr = { year: year, list: list, i: 0, log: [] };
     s.phase = 'draft'; s.weekLabel = year + ' Draft';
     L.setStrategies(); Trade.cpuOffseason(3);
-    var mine = list.filter(function (x) { return x.h === s.user; });
-    L.news('The ' + year + ' NFL Draft is here. You have ' + mine.length + ' pick' + (mine.length === 1 ? '' : 's') + (mine.length ? ', first at #' + mine[0].n : '') + '.', 'you big');
+    var mine = list.filter(function (x) { return L.mine(x.h); });
+    L.news(s.comm ? 'The ' + year + ' NFL Draft is here. ' + L.shortName(list[0].h) + ' are on the clock.' : 'The ' + year + ' NFL Draft is here. You have ' + mine.length + ' pick' + (mine.length === 1 ? '' : 's') + (mine.length ? ', first at #' + mine[0].n : '') + '.', 'you big');
   }
   function drCurrent() { var d = S().dr; if (!d) return null; var c = d.list[d.i]; if (c) { var pk = Trade.pk(c.pid); if (pk) c.h = pk.h; } return c || null; }
   function draftPlayer(pid) {
@@ -290,7 +290,7 @@ var Off = (function () {
     // rookie deal starts next season (the season flips after the draft), so add a blank year for now
     p.sal.unshift(0); p.bon.unshift(0);
     d.log.unshift({ n: cur.n, r: cur.r, t: cur.h, p: pid });
-    if (cur.h === s.user || (cur.n <= 5)) L.news((cur.h === s.user ? 'You draft ' : L.shortName(cur.h) + ' take ') + p.pos + ' ' + p.n + ' (' + (p.school || '') + ') at #' + cur.n + '.', cur.h === s.user ? 'you' : '');
+    if (L.mine(cur.h) || (cur.n <= 5)) L.news((L.mine(cur.h) ? 'You draft ' : L.shortName(cur.h) + ' take ') + p.pos + ' ' + p.n + ' (' + (p.school || '') + ') at #' + cur.n + '.', L.mine(cur.h) ? 'you' : '');
     s.picks = s.picks.filter(function (x) { return x.id !== cur.pid; });
     d.i++;
     if (d.i >= d.list.length) endDraft();
@@ -348,7 +348,7 @@ var Off = (function () {
       p.age++; p.exp = (p.exp || 0) + 1; if (p.dyr) { p.exp = 0; p.dyr = null; p.rook = s.season + 1; }
       if (p.sal && p.sal.length) { p.sal.shift(); p.bon = (p.bon || []).slice(1); }
       if (p.pst) p.pst = null;
-      if (retires(p)) { if (p.ovr >= 82 || p.t === s.user) gone.push(p); delete s.players[k]; L.dirty(); return; }
+      if (retires(p)) { if (p.ovr >= 82 || L.mine(p.t)) gone.push(p); delete s.players[k]; L.dirty(); return; }
       if (!rookie) progress(p); else p.prog = 0;
       if (p.t === 'FA' && (p.ovr < 60 || p.age >= 33)) { delete s.players[k]; L.dirty(); return; }
       if (L.team(p.t) && !p.sal.length) p.expiring = true;
@@ -405,13 +405,13 @@ var Off = (function () {
       var amt = Math.max(tagAmount(p.pos), (p.ask ? p.ask.amt : 0) * 1.05);
       if (L.capSpace(p.t) < amt) return 'Not enough cap space for the tag (' + U.money(amt) + ').';
       sign(p, p.t, amt, 1, 0); t.tagUsed = true; p.tagged = s.season;
-      L.news((p.t === s.user ? 'You franchise tag ' : L.shortName(p.t) + ' franchise tag ') + p.n + ' for ' + U.money(amt) + '.', p.t === s.user ? 'you' : '');
+      L.news((L.mine(p.t) ? 'You franchise tag ' : L.shortName(p.t) + ' franchise tag ') + p.n + ' for ' + U.money(amt) + '.', L.mine(p.t) ? 'you' : '');
       return null;
     }
     var ask = p.ask || setAsk(p);
     if (L.capSpace(p.t) < ask.amt) return 'Not enough cap space (' + U.money(ask.amt) + ' needed, you have ' + U.money(L.capSpace(p.t)) + ').';
     sign(p, p.t, ask.amt, ask.yrs);
-    if (p.t === s.user) L.news('You re-sign ' + p.n + ': ' + ask.yrs + ' yrs, ' + U.money(ask.amt) + ' a year.', 'you');
+    if (L.mine(p.t)) L.news('You re-sign ' + p.n + ': ' + ask.yrs + ' yrs, ' + U.money(ask.amt) + ' a year.', 'you');
     return null;
   }
   function letGo(pid) { var p = L.player(pid); if (!p) return; p.expiring = false; L.mv(p, 'FA'); p.sal = []; p.bon = []; setAsk(p); }
@@ -485,5 +485,5 @@ var Off = (function () {
     setupFantasy: setupFantasy, autoTag: autoTag, beginFantasy: beginFantasy, pool: pool, fdCurrent: fdCurrent, fdPick: fdPick, cpuFdPick: cpuFdPick, fdSimToUser: fdSimToUser, fdAutoAll: fdAutoAll, tagScore: tagScore,
     preseason: preseason, canRestructure: canRestructure, restructure: restructure, capFix: capFix, cutDown: cutDown, deadIf: deadIf, release: release, cpuFillRosters: cpuFillRosters, startSeason: startSeason,
     startDraft: startDraft, drCurrent: drCurrent, draftPlayer: draftPlayer, cpuDraftPick: cpuDraftPick, drSimToUser: drSimToUser, drAutoAll: drAutoAll,
-    problem: problem, ctrlProblems: ctrlProblems, cpuFix: cpuFix, cpuResign: cpuResign, expiring: expiring, setAsk: setAsk, tagAmount: tagAmount, resign: resign, letGo: letGo, toFreeAgency: toFreeAgency, offer: offer, nextFaDay: nextFaDay };
+    problem: problem, ctrlProblems: ctrlProblems, cpuFix: cpuFix, cpuResign: cpuResign, expiring: expiring, setAsk: setAsk, tagAmount: tagAmount, sign: sign, resign: resign, letGo: letGo, toFreeAgency: toFreeAgency, offer: offer, nextFaDay: nextFaDay };
 })();

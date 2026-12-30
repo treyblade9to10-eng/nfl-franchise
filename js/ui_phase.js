@@ -29,11 +29,11 @@
 
   // ---------- fantasy / expansion draft ----------
   V.fantasy = function (p) {
-    var s = S(), fd = s.fd, cur = Off.fdCurrent(), mine = cur && cur.t === s.user, f = p.f || 'ALL';
+    var s = S(), fd = s.fd, cur = Off.fdCurrent(), mine = cur && (s.comm || cur.t === s.user), f = p.f || 'ALL';
     var exp = fd.type === 'expansion', total = fd.list.length;
-    var h = '<div class="dhead"><div><div class="lbl">' + (exp ? 'EXPANSION DRAFT' : 'FANTASY DRAFT') + '</div><div class="pickno">PICK ' + (fd.i + 1) + ' <span class="dim">/ ' + total + '</span></div><div class="dim small">' + (cur && cur.r === 0 ? 'Expansion head start pick' : cur ? 'Round ' + cur.r : '') + '</div></div>' + (cur ? '<div class="onclock ' + (mine ? 'me' : '') + '">' + UI.logo(cur.t, 44) + '<div>' + (mine ? '<b>YOU ARE UP</b>' : 'ON THE CLOCK<br><b>' + U.esc(L.shortName(cur.t)) + '</b>') + '</div></div>' : '') + '</div>';
-    h += '<div class="g3"><button class="btn" data-a="fdauto1">' + (mine ? 'AUTO PICK' : 'NEXT PICK') + '</button><button class="btn" data-a="fdsim">TO MY PICK</button><button class="btn" data-a="fdall">AUTO REST</button></div>';
-    h += '<div class="card"><div class="lbl">YOUR TEAM (' + L.roster(s.user).length + ')</div>' + needLine(s.user) + '</div>';
+    var h = '<div class="dhead"><div><div class="lbl">' + (exp ? 'EXPANSION DRAFT' : 'FANTASY DRAFT') + '</div><div class="pickno">PICK ' + (fd.i + 1) + ' <span class="dim">/ ' + total + '</span></div><div class="dim small">' + (cur && cur.r === 0 ? 'Expansion head start pick' : cur ? 'Round ' + cur.r : '') + '</div></div>' + (cur ? '<div class="onclock ' + (mine ? 'me' : '') + '">' + UI.logo(cur.t, 44) + '<div>' + (mine && !s.comm ? '<b>YOU ARE UP</b>' : 'ON THE CLOCK<br><b>' + U.esc(L.shortName(cur.t)) + '</b>') + '</div></div>' : '') + '</div>';
+    h += '<div class="g3"><button class="btn" data-a="fdauto1">' + (mine ? 'AUTO PICK' : 'NEXT PICK') + '</button>' + (s.comm ? '<button class="btn" data-a="crounds" data-k="fd">SIM ROUND</button>' : '<button class="btn" data-a="fdsim">TO MY PICK</button>') + '<button class="btn" data-a="fdall">AUTO REST</button></div>';
+    h += '<div class="card"><div class="lbl">' + (s.comm && cur ? U.esc(L.shortName(cur.t).toUpperCase()) : 'YOUR TEAM') + ' (' + L.roster(s.comm && cur ? cur.t : s.user).length + ')</div>' + needLine(s.comm && cur ? cur.t : s.user) + '</div>';
     if (exp) h += '<div class="dim small">You can take up to 3 players from each team. Teams protected their best ' + fd.tags + '.</div>';
     h += posChips(f, 'fdf');
     var list = Off.pool().filter(function (q) { return f === 'ALL' || q.pos === f; }).slice(0, 60);
@@ -42,7 +42,7 @@
     return h;
   };
   A.fdf = function (d) { UI.go('home', { f: d.f }); };
-  A.fdpick = function (d) { Off.fdPick(+d.id); cpuUntilMe(); UI.save(); UI.render(); };
+  A.fdpick = function (d) { Off.fdPick(+d.id); if (!S().comm) cpuUntilMe(); UI.save(); UI.render(); };
   function cpuUntilMe() { var s = S(), g = 0; while (s.phase === 'fantasy' && Off.fdCurrent() && !L.isUser(Off.fdCurrent().t) && g++ < 40) Off.cpuFdPick(); if (Off.fdCurrent()) L.focus(Off.fdCurrent().t); }
   A.fdauto1 = function () { Off.cpuFdPick(); UI.save(); UI.render(); };
   A.fdsim = function () { Off.fdSimToUser(); UI.save(); UI.render(); };
@@ -73,7 +73,8 @@
   // ---------- playoffs ----------
   V.playoffs = function () {
     var s = S(), po = s.po, h = '<h2>' + Sim.RNAME[po.r] + (po.r === 3 ? ' ' + Sim.roman(s.season - 1965) : ' ROUND') + '</h2>';
-    var ug = Sim.userPlayoffGame();
+    var ug = s.comm ? null : Sim.userPlayoffGame();
+    if (s.comm && !s.live) h += V.croundGames();
     if (s.live) h += '<div class="card next live"><div class="lbl">GAME IN PROGRESS</div><button class="btn gold big" data-a="resume">RESUME GAME</button></div>';
     else if (ug) h += V.gameCard(ug.h, ug.a, Sim.RNAME[po.r] + (po.r === 3 ? '' : ' ROUND'), po.r === 3 ? 'sb' : 'po');
     var rg = Sim.roundGames(), left = rg.filter(function (g) { return !g.done; }).length;
@@ -97,17 +98,18 @@
   A.poround = function () { var s = S(); if (s.live) return; Sim.simRoundRest(); UI.save(); UI.render(); };
   A.ponext = function () {
     var s = S(), r = s.po.r; Sim.advanceRound(); UI.save(); UI.go('home');
-    if (s.phase === 'draft') { var hs = s.history[0]; UI.modal('<h3>' + hs.season + ' SEASON OVER</h3><div class="champ sm" style="--tc:' + L.team(hs.champ).c1 + '">' + UI.logo(hs.champ, 70) + '<div class="ct">' + U.esc(L.teamName(hs.champ)) + '</div><div class="cs">SUPER BOWL CHAMPIONS</div></div><table class="tbl"><tr><td>MVP</td><td>' + U.esc(hs.mvp ? hs.mvp.n : '-') + '</td></tr><tr><td>Offensive POY</td><td>' + U.esc(hs.opoy ? hs.opoy.n : '-') + '</td></tr><tr><td>Defensive POY</td><td>' + U.esc(hs.dpoy ? hs.dpoy.n : '-') + '</td></tr><tr><td>Rookie of the Year</td><td>' + U.esc(hs.roy ? hs.roy.n : '-') + '</td></tr><tr><td>You</td><td>' + hs.rec + ', ' + U.esc(hs.finish) + '</td></tr></table><div class="row"><button class="btn gold" data-a="close">TO THE DRAFT</button></div>'); }
+    if (s.phase === 'draft') { var hs = s.history[0]; UI.modal('<h3>' + hs.season + ' SEASON OVER</h3><div class="champ sm" style="--tc:' + L.team(hs.champ).c1 + '">' + UI.logo(hs.champ, 70) + '<div class="ct">' + U.esc(L.teamName(hs.champ)) + '</div><div class="cs">SUPER BOWL CHAMPIONS</div></div><table class="tbl"><tr><td>MVP</td><td>' + U.esc(hs.mvp ? hs.mvp.n : '-') + '</td></tr><tr><td>Offensive POY</td><td>' + U.esc(hs.opoy ? hs.opoy.n : '-') + '</td></tr><tr><td>Defensive POY</td><td>' + U.esc(hs.dpoy ? hs.dpoy.n : '-') + '</td></tr><tr><td>Rookie of the Year</td><td>' + U.esc(hs.roy ? hs.roy.n : '-') + '</td></tr>' + (s.comm ? '' : '<tr><td>You</td><td>' + hs.rec + ', ' + U.esc(hs.finish) + '</td></tr>') + '</table><div class="row"><button class="btn gold" data-a="close">TO THE DRAFT</button></div>'); }
   };
 
   // ---------- NFL draft ----------
   V.draft = function (p) {
-    var s = S(), d = s.dr, cur = Off.drCurrent(), mine = cur && cur.h === s.user, f = p.f || 'ALL';
+    var s = S(), d = s.dr, cur = Off.drCurrent(), mine = cur && (s.comm || cur.h === s.user), f = p.f || 'ALL';
     var myPicks = d.list.slice(d.i).filter(function (x) { var pk = Trade.pk(x.pid); return pk && pk.h === s.user; });
-    var h = '<div class="dhead"><div><div class="lbl">' + d.year + ' NFL DRAFT</div><div class="pickno">PICK ' + (cur ? cur.n : '-') + ' <span class="dim">/ ' + d.list.length + '</span></div><div class="dim small">' + (cur ? 'Round ' + cur.r + ', pick ' + cur.slot : '') + '</div></div>' + (cur ? '<div class="onclock ' + (mine ? 'me' : '') + '">' + UI.logo(cur.h, 44) + '<div>' + (mine ? '<b>YOU ARE ON THE CLOCK</b>' : 'ON THE CLOCK<br><b>' + U.esc(L.shortName(cur.h)) + '</b>') + (cur.h !== cur.o ? '<div class="dim small">pick from ' + U.esc(L.shortName(cur.o)) + '</div>' : '') + '</div></div>' : '') + '</div>';
-    h += '<div class="g3"><button class="btn" data-a="drauto1">' + (mine ? 'AUTO PICK' : 'NEXT PICK') + '</button><button class="btn" data-a="drsim">TO MY PICK</button><button class="btn" data-a="drall">AUTO REST</button></div>';
-    h += '<div class="dim small center">Your picks left: ' + (myPicks.map(function (x) { return '#' + x.n; }).join(', ') || 'none') + '. You can trade picks on the TRADE tab during the draft.</div>';
-    h += '<div class="card"><div class="lbl">YOUR NEEDS</div>' + needLine(s.user) + '</div>';
+    var h = '<div class="dhead"><div><div class="lbl">' + d.year + ' NFL DRAFT</div><div class="pickno">PICK ' + (cur ? cur.n : '-') + ' <span class="dim">/ ' + d.list.length + '</span></div><div class="dim small">' + (cur ? 'Round ' + cur.r + ', pick ' + cur.slot : '') + '</div></div>' + (cur ? '<div class="onclock ' + (mine ? 'me' : '') + '">' + UI.logo(cur.h, 44) + '<div>' + (mine && !s.comm ? '<b>YOU ARE ON THE CLOCK</b>' : 'ON THE CLOCK<br><b>' + U.esc(L.shortName(cur.h)) + '</b>') + (cur.h !== cur.o ? '<div class="dim small">pick from ' + U.esc(L.shortName(cur.o)) + '</div>' : '') + '</div></div>' : '') + '</div>';
+    h += '<div class="g3"><button class="btn" data-a="drauto1">' + (mine ? 'AUTO PICK' : 'NEXT PICK') + '</button>' + (s.comm ? '<button class="btn" data-a="crounds" data-k="dr">SIM ROUND</button>' : '<button class="btn" data-a="drsim">TO MY PICK</button>') + '<button class="btn" data-a="drall">AUTO REST</button></div>';
+    if (s.comm) h += '<div class="dim small center">You make the pick for whoever is on the clock, or let the team decide with AUTO PICK. Trade picks any time on the TRADE tab.</div>';
+    else h += '<div class="dim small center">Your picks left: ' + (myPicks.map(function (x) { return '#' + x.n; }).join(', ') || 'none') + '. You can trade picks on the TRADE tab during the draft.</div>';
+    h += '<div class="card"><div class="lbl">' + (s.comm && cur ? U.esc(L.shortName(cur.h).toUpperCase()) : 'YOUR') + ' NEEDS</div>' + needLine(s.comm && cur ? cur.h : s.user) + '</div>';
     h += posChips(f, 'drf');
     var list = Off.draftClass().filter(function (q) { return f === 'ALL' || q.pos === f; }).slice(0, 60);
     h += list.map(function (q, i) { return '<div class="drow">' + UI.playerRow(q, '<div class="pst">' + U.esc(q.school || '') + (q.real ? '<br><span class="gold">REAL</span>' : '') + '</div>') + (mine ? '<button class="btn gold sm" data-a="drpick" data-id="' + q.id + '">DRAFT</button>' : '') + '</div>'; }).join('');
@@ -115,7 +117,7 @@
     return h;
   };
   A.drf = function (d) { UI.go('home', { f: d.f }); };
-  A.drpick = function (d) { Off.draftPlayer(+d.id); var s = S(), g = 0; while (s.phase === 'draft' && Off.drCurrent() && !L.isUser(Off.drCurrent().h) && g++ < 8) Off.cpuDraftPick(); if (Off.drCurrent()) L.focus(Off.drCurrent().h); UI.save(); UI.render(); };
+  A.drpick = function (d) { Off.draftPlayer(+d.id); var s = S(), g = 0; while (!s.comm && s.phase === 'draft' && Off.drCurrent() && !L.isUser(Off.drCurrent().h) && g++ < 8) Off.cpuDraftPick(); if (Off.drCurrent()) L.focus(Off.drCurrent().h); UI.save(); UI.render(); };
   A.drauto1 = function () { Off.cpuDraftPick(); UI.save(); UI.render(); };
   A.drsim = function () { Off.drSimToUser(); UI.save(); UI.render(); };
   A.drall = function () { Off.drAutoAll(); UI.save(); UI.go('home'); };

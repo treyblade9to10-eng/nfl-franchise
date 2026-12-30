@@ -7,11 +7,12 @@
   A.play = function (d) {
     var s = S();
     if (s.live) { UI.go('live'); return; }
-    if (L.roster(s.user).length < L.ROSTER_MIN) { U.toast('You need ' + L.ROSTER_MIN + ' players to play.'); return; }
+    if (!s.comm && L.roster(s.user).length < L.ROSTER_MIN) { U.toast('You need ' + L.ROSTER_MIN + ' players to play.'); return; }
     var h, a, o = {};
     if (s.phase === 'regular') { var m = Sim.userGame(); if (!m) return; h = m[0]; a = m[1]; }
     else if (s.phase === 'playoffs') { var pg = Sim.userPlayoffGame(); if (!pg) return; h = pg.h; a = pg.a; o.playoff = true; o.neutral = !!pg.neutral; o.po = Sim.RNAME[pg.r]; }
     else return;
+    if (s.comm) { o.side = d.side === 'a' ? 'a' : 'h'; o.both = d.side === 'both'; o.watch = d.side === 'watch'; UI.closeModal(); }
     s.live = Live.start(h, a, o);
     Live.step(s.live); // coin toss + opening kickoff
     UI.save(); UI.go('live');
@@ -59,23 +60,25 @@
     var me = lv.me, opp = me === 'h' ? 'a' : 'h', o = Live.options(lv), tab = p.tab || 'pbp';
     var h = bug(lv);
     if (lv.po) h += '<div class="potag">' + U.esc(lv.po) + (lv.po === 'SUPER BOWL' ? ' ' + Sim.roman(s.season - 1965) : '') + '</div>';
-    var dd = lv.wait === 'play' && !lv.over ? '<span class="ddb">' + Live.ddStr(lv) + '</span> at ' + Live.spot(lv) + ' &middot; <span class="' + (lv.poss === me ? 'gold' : 'dim') + '">' + (lv.poss === me ? 'YOUR BALL' : U.esc(L.shortName(lv[lv.poss])) + ' BALL') + '</span>' : '';
+    var dd = lv.wait === 'play' && !lv.over ? '<span class="ddb">' + Live.ddStr(lv) + '</span> at ' + Live.spot(lv) + ' &middot; <span class="' + (lv.poss === me ? 'gold' : 'dim') + '">' + (lv.poss === me && !s.comm ? 'YOUR BALL' : U.esc(L.shortName(lv[lv.poss])) + ' BALL') + '</span>' : '';
     h += '<div class="ddline">' + dd + '</div>' + field(lv);
     var last = lv.last;
     h += '<div class="lastplay k-' + (last ? last.k : '') + '">' + (last ? U.esc(last.t) : 'Kickoff!') + '</div>';
-    if (lv.lastCalls && !lv.over && lv.lastShow) h += '<div class="callsee dim small">You: ' + U.esc(lv.lastShow.you) + ' &middot; They: ' + U.esc(lv.lastShow.them) + '</div>';
+    if (lv.lastCalls && !lv.over && lv.lastShow) h += '<div class="callsee dim small">' + (s.comm ? 'You called' : 'You') + ': ' + U.esc(lv.lastShow.you) + ' &middot; ' + (s.comm ? 'Other side' : 'They') + ': ' + U.esc(lv.lastShow.them) + '</div>';
     if (o.mode === 'over') {
       var won = lv.sc[me] > lv.sc[opp], tie = lv.sc[me] === lv.sc[opp];
-      h += '<div class="final ' + (won ? 'w' : tie ? '' : 'l') + '">' + (won ? 'YOU WIN' : tie ? 'TIE GAME' : 'YOU LOSE') + '</div>';
+      h += '<div class="final ' + (tie ? '' : won || lv.both || lv.watch ? 'w' : 'l') + '">' + (tie ? 'TIE GAME' : s.comm && (lv.both || lv.watch) ? U.esc(L.shortName(lv.sc.h > lv.sc.a ? lv.h : lv.a).toUpperCase()) + ' WIN' : won ? 'YOU WIN' : 'YOU LOSE') + '</div>';
       h += qtable(lv.h, lv.a, lv.qs);
       h += '<button class="btn gold big" data-a="lvdone">CONTINUE</button>';
+    } else if (lv.watch) {
+      h += '<button class="btn gold big" data-a="lcall" data-k="">' + (o.mode === 'coin' ? 'COIN TOSS' : 'NEXT PLAY') + '</button><div class="g3"><button class="btn" data-a="ldrive">SIM DRIVE</button><button class="btn" data-a="lqtr">SIM QUARTER</button><button class="btn" data-a="lend">SIM TO END</button></div>';
     } else if (o.mode === 'pat') {
       if (o.mine) h += '<div class="clbl act">TOUCHDOWN! GO FOR</div><div class="lgrid"><button class="pc2" data-a="lcall" data-k="xp"><b>EXTRA POINT</b><span>About 94%</span></button><button class="pc2" data-a="lcall" data-k="two"><b>GO FOR 2</b><span>About 47%</span></button></div>';
       else h += '<button class="btn gold big" data-a="lcall" data-k="">NEXT</button>';
     } else if (o.mode === 'coin') {
       h += '<button class="btn gold big" data-a="lcall" data-k="">COIN TOSS</button>';
     } else {
-      h += '<div class="clbl act">' + (o.mode === 'off' ? 'CALL YOUR PLAY' : 'CALL YOUR DEFENSE') + '</div>';
+      h += '<div class="clbl act">' + (s.comm ? U.esc(L.shortName(lv[me]).toUpperCase()) + (o.mode === 'off' ? ' BALL: CALL THE PLAY' : ': CALL THE DEFENSE') : o.mode === 'off' ? 'CALL YOUR PLAY' : 'CALL YOUR DEFENSE') + '</div>';
       if (o.special && o.special.length) h += '<div class="lgrid sp">' + o.special.map(function (c) { return '<button class="pc2 spc" data-a="lcall" data-k="' + c.k + '"><b>' + U.esc(c.n.toUpperCase()) + '</b><span>' + U.esc(c.d) + '</span></button>'; }).join('') + '</div>';
       h += '<div class="lgrid">' + o.calls.map(function (c) { return '<button class="pc2 ' + (c.t || 'd') + '" data-a="lcall" data-k="' + c.k + '"><b>' + U.esc(c.n.toUpperCase()) + '</b><span>' + U.esc(c.d) + '</span></button>'; }).join('') + '</div>';
       h += '<div class="lbtns"><button class="btn" data-a="lto" ' + (lv.to[me] > 0 ? '' : 'disabled') + '>TIMEOUT (' + lv.to[me] + ')</button><button class="btn" data-a="ldrive">SIM DRIVE</button><button class="btn" data-a="lqtr">SIM QUARTER</button><button class="btn" data-a="lend">SIM TO END</button></div>';
@@ -110,9 +113,9 @@
     if (s.phase === 'regular') Sim.finishUserGame(r);
     else if (s.phase === 'playoffs') { var pg = Sim.userPlayoffGame(); if (pg) Sim.finishPlayoffGame(pg, r); }
     UI.save(); UI.go('home');
-    var g = s.phase === 'regular' && s.games[s.lastG] && s.games[s.lastG].live ? s.games[s.lastG] : s.games.filter(function (x) { return x.live && (x.h === s.user || x.a === s.user); }).pop();
+    var g = s.phase === 'regular' && s.games[s.lastG] && s.games[s.lastG].live ? s.games[s.lastG] : s.games.filter(function (x) { return x.live && (s.comm || x.h === s.user || x.a === s.user); }).pop();
     if (g) UI.boxModal(g);
-    if (r.by && r.by !== s.user) setTimeout(function () { U.toast('Next up: the ' + L.shortName(s.user) + ' game. Play it, sim it or enter stats.'); }, 2500);
+    if (!s.comm && r.by && r.by !== s.user) setTimeout(function () { U.toast('Next up: the ' + L.shortName(s.user) + ' game. Play it, sim it or enter stats.'); }, 2500);
   };
 
   // ---------- box score ----------
@@ -170,8 +173,8 @@
     UI.modal('<h3>TAKE BACK THIS GAME?</h3><p>' + U.esc(L.shortName(g.a)) + ' ' + g.as + ' at ' + U.esc(L.shortName(g.h)) + ' ' + g.hs + ' (week ' + g.w + '). The result, stats and XP from it come off. Then you play it again (play, sim or enter stats). Injuries from it stay.</p><div class="row"><button class="btn red" data-a="undoyes" data-i="' + d.i + '">TAKE IT BACK</button><button class="btn ghost" data-a="close">CANCEL</button></div>');
   };
   A.undoyes = function (d) {
-    var s = S(), g = s.games[+d.i], tid = g && (L.isUser(g.h) ? g.h : g.a), err = Sim.undoGame(+d.i);
+    var s = S(), g = s.games[+d.i], tid = g && (L.isUser(g.h) ? g.h : g.a), po = g && g.po, err = Sim.undoGame(+d.i);
     UI.closeModal(); if (err) { U.toast(err); return; }
-    L.focus(tid); UI.save(); UI.go('home'); U.toast(g.po ? 'Taken back. Play that playoff game again.' : 'Taken back. The make-up game is on your home screen.');
+    L.focus(tid); UI.save(); UI.go('home'); U.toast(s.comm ? 'Taken back. That game is waiting on the schedule again.' : g.po ? 'Taken back. Play that playoff game again.' : 'Taken back. The make-up game is on your home screen.');
   };
 })();

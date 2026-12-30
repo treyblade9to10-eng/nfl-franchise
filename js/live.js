@@ -46,7 +46,7 @@ var Live = (function () {
   function start(h, a, o) {
     o = o || {};
     var s = S(), lv = { h: h, a: a, sc: { h: 0, a: 0 }, qs: { h: [0, 0, 0, 0], a: [0, 0, 0, 0] }, q: 1, clock: 900, poss: null, yl: 25, down: 1, togo: 10,
-      to: { h: 3, a: 3 }, box: {}, tm: { h: tmBlank(), a: tmBlank() }, pbp: [], me: h === s.user ? 'h' : 'a', ro: { h: rosterFor(h), a: rosterFor(a) },
+      to: { h: 3, a: 3 }, box: {}, tm: { h: tmBlank(), a: tmBlank() }, pbp: [], me: o.side || (h === s.user ? 'h' : 'a'), both: !!o.both, watch: !!o.watch, auto: !!o.watch, ro: { h: rosterFor(h), a: rosterFor(a) },
       playoff: !!o.playoff, neutral: !!o.neutral, over: false, ot: false, wait: 'coin', last: null, hist: [], warn2: false, po: o.po || null };
     return lv;
   }
@@ -357,7 +357,8 @@ var Live = (function () {
 
   // ---------- one step (user or auto) ----------
   // userCall: offense key (when you have the ball) or defense key (when they do)
-  function step(lv, userCall) {
+  function step(lv, userCall) { if (lv.both && lv.poss) lv.me = lv.poss; step1(lv, userCall); if (lv.both && lv.poss) lv.me = lv.poss; } // both: you call every offense
+  function step1(lv, userCall) {
     if (lv.over) return;
     if (lv.wait === 'coin') {
       var w = U.rnd() < 0.5 ? 'h' : 'a';
@@ -394,7 +395,7 @@ var Live = (function () {
   function simDrive(lv) {
     var p0 = lv.poss, g = 0, wasAuto = lv.auto; lv.auto = true;
     while (!lv.over && g++ < 40) { step(lv); if (lv.poss !== p0 && lv.wait === 'play') break; if (lv.wait === 'pat' && !sideIsCpu(lv, lv.poss)) { pat(lv, 'xp'); break; } }
-    lv.auto = wasAuto;
+    lv.auto = wasAuto; if (lv.both) lv.me = lv.poss;
   }
   function simQuarter(lv) { var q0 = lv.q, g = 0, wasAuto = lv.auto; lv.auto = true; while (!lv.over && lv.q === q0 && g++ < 400) step(lv); lv.auto = wasAuto; }
   function simAll(lv) { var g = 0; lv.auto = true; while (!lv.over && g++ < 2000) step(lv); }

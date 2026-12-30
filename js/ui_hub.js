@@ -6,7 +6,7 @@
   function confSeed(id) { var t = L.team(id); return Sim.seeds(t.conf).map(function (x) { return x.id; }).indexOf(id) + 1; }
 
   V.home = function (p) {
-    var s = S();
+    var s = S(); if (s.comm) return V.chome(p);
     var ph = { tags: V.tags, fantasy: V.fantasy, pre: V.pre, playoffs: V.playoffs, draft: V.draft, resign: V.resign, fa: V.fa }[s.phase];
     if (ph) return ph(p);
     var t = L.team(s.user), h = '', R = L.ratings(s.user);
@@ -52,7 +52,7 @@
   function divTile(conf, div) {
     var s = S(), list = Sim.divisions(conf)[div];
     return '<div class="tile"><div class="tl">' + conf + ' ' + div.toUpperCase() + '</div>' + list.map(function (t, i) {
-      return '<div class="dvr' + (t.id === s.user ? ' me' : '') + '" data-a="teamv" data-id="' + t.id + '"><span class="dvn">' + (i + 1) + '</span>' + UI.logo(t.id, 20) + '<span class="dvt">' + U.esc(L.shortName(t.id)) + '</span><b>' + UI.rec(t) + '</b></div>';
+      return '<div class="dvr' + (L.mine(t.id) ? ' me' : '') + '" data-a="teamv" data-id="' + t.id + '"><span class="dvn">' + (i + 1) + '</span>' + UI.logo(t.id, 20) + '<span class="dvt">' + U.esc(L.shortName(t.id)) + '</span><b>' + UI.rec(t) + '</b></div>';
     }).join('') + '</div>';
   }
   function capTile() {
@@ -65,7 +65,7 @@
     if (!list.length) return '';
     return '<div class="sh"><span>TRADE WIRE</span><button class="shl" data-a="lsub" data-s="moves">ALL TRADES</button></div><div class="wire">' + list.map(function (x) {
       var parts = String(x.txt).split(/\.\s+/).filter(Boolean);
-      return '<div class="wt' + (x.a === s.user || x.b === s.user ? ' you' : '') + '"><div class="wth">' + (x.a ? UI.logo(x.a, 26) + '<span class="wtx">&#8644;</span>' + UI.logo(x.b, 26) : '') + '<span class="wtd">' + U.esc((x.d || '') + ' ' + (x.season !== s.season ? x.season : '')) + '</span></div>' + parts.map(function (p) { return '<div class="wtl">' + U.esc(p.replace(/\.$/, '')) + '</div>'; }).join('') + '</div>';
+      return '<div class="wt' + (L.mine(x.a) || L.mine(x.b) ? ' you' : '') + '"><div class="wth">' + (x.a ? UI.logo(x.a, 26) + '<span class="wtx">&#8644;</span>' + UI.logo(x.b, 26) : '') + '<span class="wtd">' + U.esc((x.d || '') + ' ' + (x.season !== s.season ? x.season : '')) + '</span></div>' + parts.map(function (p) { return '<div class="wtl">' + U.esc(p.replace(/\.$/, '')) + '</div>'; }).join('') + '</div>';
     }).join('') + '</div>';
   }
   V.tradeWire = tradeWire;
@@ -133,7 +133,7 @@
     if (d.k === 'reg') { var m = Sim.userGame(); if (!m) return; var g = Sim.play(m[0], m[1]); Sim.finishUserGame(g); UI.save(); UI.render(); resultToast(g); }
     else { var pg = Sim.userPlayoffGame(); if (!pg) return; var r = Sim.play(pg.h, pg.a, { playoff: true, neutral: pg.neutral }); Sim.finishPlayoffGame(pg, r); UI.save(); UI.render(); resultToast(r); }
   };
-  function resultToast(g) { var s = S(), by = g.by || s.user, me = g.h === by, nx = by !== s.user && s.phase === 'regular' ? ' · Next: ' + L.shortName(s.user) + ' game' : '', ms = me ? g.hs : g.as, os = me ? g.as : g.hs; var xp = 0; if (g.xp) for (var k in g.xp) xp += g.xp[k]; U.toast((ms > os ? 'WIN ' : ms < os ? 'LOSS ' : 'TIE ') + ms + '-' + os + ' vs ' + L.shortName(me ? g.a : g.h) + (xp ? ' · +' + xp + ' XP' : '') + nx); }
+  function resultToast(g) { if (S().comm) { U.toast('FINAL: ' + L.shortName(g.a) + ' ' + g.as + ', ' + L.shortName(g.h) + ' ' + g.hs + (g.ot ? ' (OT)' : '')); return; } var s = S(), by = g.by || s.user, me = g.h === by, nx = by !== s.user && s.phase === 'regular' ? ' · Next: ' + L.shortName(s.user) + ' game' : '', ms = me ? g.hs : g.as, os = me ? g.as : g.hs; var xp = 0; if (g.xp) for (var k in g.xp) xp += g.xp[k]; U.toast((ms > os ? 'WIN ' : ms < os ? 'LOSS ' : 'TIE ') + ms + '-' + os + ' vs ' + L.shortName(me ? g.a : g.h) + (xp ? ' · +' + xp + ' XP' : '') + nx); }
   // ENTER STATS (score + known player stats) lives in ui_cap.js
   UI.resultToast = resultToast;
   function showOffer(tr) {
@@ -153,7 +153,7 @@
   var GROUPS = [['OFF', 'OFFENSE'], ['DEF', 'DEFENSE'], ['ST', 'SPECIAL'], ['ALL', 'ALL']];
   V.roster = function (p) {
     var s = S(), g = p.g || 'OFF', bp = L.byPos(s.user), n = L.roster(s.user).length, mx = L.rosterMax();
-    var h = '<div class="hrow"><h2>ROSTER <span class="dim ' + (n > mx ? 'neg' : '') + '">' + n + '/' + mx + '</span></h2><div><button class="btn sm" data-a="compare">MATCHUP</button> <button class="btn sm" data-a="autodepth">BEST DEPTH</button> <button class="btn sm" data-a="tab" data-v="dev">DEVELOPMENT</button> <button class="btn sm" data-a="sbsend">TO SCOREBOARD</button></div></div>';
+    var h = (s.comm ? UI.commPick() : '') + '<div class="hrow"><h2>ROSTER <span class="dim ' + (n > mx ? 'neg' : '') + '">' + n + '/' + mx + '</span></h2><div><button class="btn sm" data-a="compare">MATCHUP</button> <button class="btn sm" data-a="autodepth">BEST DEPTH</button>' + (s.comm ? '' : ' <button class="btn sm" data-a="tab" data-v="dev">DEVELOPMENT</button>') + ' <button class="btn sm" data-a="sbsend">TO SCOREBOARD</button></div></div>';
     h += '<button class="btn gold wide" data-a="cpnew">+ CREATE A PLAYER</button>';
     h += '<div class="subtabs">' + GROUPS.map(function (x) { return '<button data-a="rgrp" data-g="' + x[0] + '" class="' + (g === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
     if (g === 'ALL') {
@@ -174,12 +174,13 @@
       });
     }
     h += '<div class="card"><div class="lbl">CAP</div>' + UI.capBar(s.user) + '</div>';
+    if (s.comm) h += '<button class="btn wide" data-a="tab" data-v="picks">DRAFT PICKS</button>';
     return h;
   };
   A.rgrp = function (d) { UI.go('roster', { g: d.g }); };
   A.autodepth = function () { L.team(S().user).depth = null; UI.save(); UI.render(); U.toast('Depth chart set by overall.'); };
   A.dmove = function (d) {
-    var s = S(), p = L.player(+d.id), tid = L.isUser(p.t) ? p.t : s.user, bp = L.byPos(tid), ids = bp[p.pos].map(function (x) { return x.id; }), i = ids.indexOf(p.id);
+    var s = S(), p = L.player(+d.id), tid = s.comm || L.isUser(p.t) ? p.t : s.user, bp = L.byPos(tid), ids = bp[p.pos].map(function (x) { return x.id; }), i = ids.indexOf(p.id);
     if (d.dir === 'top') { ids.splice(i, 1); ids.unshift(p.id); }
     else { var j = i + (+d.dir); if (j < 0 || j >= ids.length) return; ids[i] = ids[j]; ids[j] = p.id; }
     L.setDepth(tid, p.pos, ids); UI.save(); UI.closeModal(); UI.render(); U.toast(p.n + ' is now ' + p.pos + (ids.indexOf(p.id) + 1) + ' for the ' + L.shortName(tid) + '.');
@@ -203,9 +204,9 @@
     var s = S(), mine = L.isUser(p.t), t = L.team(p.t);
     var where = t ? L.teamName(p.t) : p.t === 'DC' ? 'DRAFT PROSPECT' + (p.school ? ' &middot; ' + U.esc(p.school) : '') : p.t === 'POOL' ? 'IN THE DRAFT POOL' : 'FREE AGENT';
     var h = '<div class="pc"><div class="pchead" style="--tc:' + (t ? t.c1 : '#333') + '">' + UI.face(p, 86) + '<div><div class="pcn">' + U.esc(p.n) + '</div><div class="dim">' + where + '</div><div class="dim">' + L.POSNAME[p.pos] + (p.num ? ' &middot; #' + p.num : '') + ' &middot; ' + p.age + ' yrs &middot; ' + (p.exp <= 0 ? 'ROOKIE' : p.exp + ' YR EXP') + '</div>' + (p.xf ? '<div class="xf">X-FACTOR: ' + U.esc(p.xf.toUpperCase()) + '</div>' : '') + '</div></div>';
-    h += '<div class="pcr"><div><b>' + p.ovr + '</b><span>OVR</span></div><div><b>' + UI.potStr(p) + '</b><span>POT</span></div><div><b>' + p.spd + '</b><span>SPEED</span></div><div><b>' + Math.max(0, L.playerValue(p, s.user)).toFixed(0) + '</b><span>VALUE</span></div></div>';
+    h += '<div class="pcr"><div><b>' + p.ovr + '</b><span>OVR</span></div><div><b>' + UI.potStr(p) + '</b><span>POT</span></div><div><b>' + p.spd + '</b><span>SPEED</span></div><div><b>' + Math.max(0, L.playerValue(p, s.comm ? p.t : s.user)).toFixed(0) + '</b><span>VALUE</span></div></div>';
     h += UI.devBlock(p, mine);
-    if (p.inj > 0) h += '<div class="warn">Injured: out about ' + p.inj + ' more week' + (p.inj > 1 ? 's' : '') + '.</div>';
+    if (p.inj > 0) h += '<div class="warn">' + (p.susp ? 'Suspended: out ' : 'Injured: out about ') + p.inj + ' more week' + (p.inj > 1 ? 's' : '') + '.</div>';
     if (p.prog) h += '<div class="dim small">Offseason change: ' + (p.prog > 0 ? '+' : '') + p.prog + ' OVR</div>';
     var yrs = (p.sal || []).map(function (x, i) { return { y: s.season + i, x: x, b: (p.bon || [])[i] || 0 }; }).filter(function (o) { return o.x > 0; });
     if (yrs.length) {
@@ -218,7 +219,8 @@
     if (p.cb) h += '<div class="lbl">CAP BREAKS (+' + p.cb + ' POTENTIAL)</div><div class="small">' + (p.cbl || []).map(U.esc).join(', ') + '</div>';
     if (p.dp) h += '<div class="dim small">Drafted #' + p.dp + ' overall' + (p.school ? ' out of ' + U.esc(p.school) : '') + '</div>';
     h += '<div class="row wrap">';
-    if (mine) {
+    if (s.comm) h += UI.commActs(p);
+    else if (mine) {
       if (p.t !== s.user) h += '<button class="btn gold" data-a="ctrlgo" data-id="' + p.t + '">GO TO THE ' + U.esc(L.shortName(p.t).toUpperCase()) + '</button>';
       h += '<button class="btn" data-a="dmove" data-id="' + p.id + '" data-dir="top">MAKE STARTER</button><button class="btn" data-a="dmove" data-id="' + p.id + '" data-dir="-1">UP</button><button class="btn" data-a="dmove" data-id="' + p.id + '" data-dir="1">DOWN</button>';
       if (Off.canRestructure(p)) h += '<button class="btn" data-a="restr" data-id="' + p.id + '">RESTRUCTURE</button>';
@@ -270,14 +272,14 @@
         if (!dv[d]) return;
         h += '<div class="card"><div class="lbl">' + conf + ' ' + d.toUpperCase() + '</div><table class="tbl stand"><tr><th>TEAM</th><th>W-L</th><th>DIV</th><th>PF</th><th>PA</th><th>STRK</th></tr>' + dv[d].map(function (t) {
           var l = t.last || [], k = 0; for (var i = l.length - 1; i >= 0 && l[i] === l[l.length - 1]; i--) k++;
-          return '<tr class="' + (t.id === s.user ? 'me' : '') + '" data-a="teamv" data-id="' + t.id + '"><td class="tn">' + UI.logo(t.id, 20) + ' ' + U.esc(t.name) + '</td><td>' + UI.rec(t) + '</td><td class="dim">' + (t.dw || 0) + '-' + (t.dl || 0) + '</td><td>' + t.pf + '</td><td>' + t.pa + '</td><td class="dim">' + (l.length ? l[l.length - 1] + k : '-') + '</td></tr>';
+          return '<tr class="' + (L.mine(t.id) ? 'me' : '') + '" data-a="teamv" data-id="' + t.id + '"><td class="tn">' + UI.logo(t.id, 20) + ' ' + U.esc(t.name) + '</td><td>' + UI.rec(t) + '</td><td class="dim">' + (t.dw || 0) + '-' + (t.dl || 0) + '</td><td>' + t.pf + '</td><td>' + t.pa + '</td><td class="dim">' + (l.length ? l[l.length - 1] + k : '-') + '</td></tr>';
         }).join('') + '</table></div>';
       });
     } else if (sub === 'seeds') {
       h += cseg;
       var sd = Sim.seeds(conf);
       h += '<div class="card"><div class="lbl">' + conf + ' PLAYOFF PICTURE</div><table class="tbl stand">' + sd.map(function (t, i) {
-        return '<tr class="' + (t.id === s.user ? 'me' : '') + (i === 3 || i === 6 ? ' cut' : '') + '" data-a="teamv" data-id="' + t.id + '"><td>' + (i + 1) + '</td><td class="tn">' + UI.logo(t.id, 20) + ' ' + U.esc(t.name) + '</td><td>' + UI.rec(t) + '</td><td class="dim">' + (i < 4 ? 'DIV' : i < 7 ? 'WILD CARD' : '') + '</td></tr>';
+        return '<tr class="' + (L.mine(t.id) ? 'me' : '') + (i === 3 || i === 6 ? ' cut' : '') + '" data-a="teamv" data-id="' + t.id + '"><td>' + (i + 1) + '</td><td class="tn">' + UI.logo(t.id, 20) + ' ' + U.esc(t.name) + '</td><td>' + UI.rec(t) + '</td><td class="dim">' + (i < 4 ? 'DIV' : i < 7 ? 'WILD CARD' : '') + '</td></tr>';
       }).join('') + '</table><div class="dim small">Top 4 = division winners. 5-7 = wild cards. The 1 seed gets a bye.</div></div>';
     } else if (sub === 'teams') {
       h += L.ovrRank().map(function (x, i) { var t = L.team(x.id), R = L.ratings(x.id); return '<div class="trow" data-a="teamv" data-id="' + x.id + '"><span class="sn2">' + (i + 1) + '</span>' + UI.logo(x.id, 32) + '<div class="pmain"><div class="pname">' + U.esc(L.teamName(x.id)) + '</div><div class="psub">' + UI.rec(t) + ' &middot; OFF ' + Math.round(R.off) + ' DEF ' + Math.round(R.def) + ' &middot; ' + U.money(L.capSpace(x.id)) + ' space &middot; ' + (t.strat === 'rebuild' ? 'Rebuilding' : 'Contending') + '</div></div><div class="prat">' + UI.ovrTag(Math.round(x.r)) + '</div></div>'; }).join('');
@@ -292,17 +294,17 @@
       });
     } else if (sub === 'fa') {
       var fas = Off.freeAgents(), f = p.f || 'ALL';
-      h += '<div class="dim small">' + (s.phase === 'fa' ? 'Free agency is open: offer anyone you have cap space for.' : 'Free agents. Anyone left can be signed any time (a cheap deal or what they ask, if you have the space).') + ' You have ' + U.money(L.capSpace(s.user)) + ' of space.</div>';
+      h += '<div class="dim small">' + (s.comm ? 'Tap a free agent to sign him to any team.' : (s.phase === 'fa' ? 'Free agency is open: offer anyone you have cap space for.' : 'Free agents. Anyone left can be signed any time (a cheap deal or what they ask, if you have the space).') + ' You have ' + U.money(L.capSpace(s.user)) + ' of space.') + '</div>';
       h += '<div class="chips">' + ['ALL'].concat(L.ALLPOS).map(function (x) { return '<button class="chip ' + (f === x ? 'on' : '') + '" data-a="faf" data-f="' + x + '">' + x + '</button>'; }).join('') + '</div>';
       h += fas.filter(function (q) { return f === 'ALL' || q.pos === f; }).slice(0, 80).map(function (q) { if (!q.ask) Off.setAsk(q); return UI.playerRow(q, '<div class="pst">' + U.money(q.ask.amt) + '<br><span class="dim">' + q.ask.yrs + ' yr</span></div>'); }).join('') || '<div class="dim">Nobody here.</div>';
     } else if (sub === 'prospects') {
       var dc = Off.draftClass();
       h += '<div class="dim small">The ' + (s.dr ? s.dr.year : s.season + 1) + ' draft class. POT is a scouting range.' + (s.season + 1 === 2027 ? ' The 2027 class has the real top prospects (our own ratings); the rest are made-up.' : ' Made-up players.') + '</div>' + dc.slice(0, 60).map(function (q, i) { return UI.playerRow(q, '<div class="pst">#' + (i + 1) + '<br><span class="dim">' + U.esc(q.school || '') + '</span></div>'); }).join('');
     } else if (sub === 'history') {
-      h += s.history.length ? s.history.map(function (x) { return '<div class="card hist"><div class="lbl">' + x.season + ' SEASON</div><div class="hr">' + UI.logo(x.champ, 34) + '<div><b>' + U.esc(L.teamName(x.champ)) + '</b> won the Super Bowl<div class="dim">beat ' + U.esc(L.shortName(x.runner)) + '</div><div class="dim small">MVP ' + U.esc(x.mvp ? x.mvp.n : '-') + ' &middot; OPOY ' + U.esc(x.opoy ? x.opoy.n : '-') + ' &middot; DPOY ' + U.esc(x.dpoy ? x.dpoy.n : '-') + ' &middot; ROY ' + U.esc(x.roy ? x.roy.n : '-') + '</div><div class="small">You: ' + x.rec + ', ' + x.finish + '</div></div></div></div>'; }).join('') : '<div class="dim">No seasons finished yet.</div>';
+      h += s.history.length ? s.history.map(function (x) { return '<div class="card hist"><div class="lbl">' + x.season + ' SEASON</div><div class="hr">' + UI.logo(x.champ, 34) + '<div><b>' + U.esc(L.teamName(x.champ)) + '</b> won the Super Bowl<div class="dim">beat ' + U.esc(L.shortName(x.runner)) + '</div><div class="dim small">MVP ' + U.esc(x.mvp ? x.mvp.n : '-') + ' &middot; OPOY ' + U.esc(x.opoy ? x.opoy.n : '-') + ' &middot; DPOY ' + U.esc(x.dpoy ? x.dpoy.n : '-') + ' &middot; ROY ' + U.esc(x.roy ? x.roy.n : '-') + '</div>' + (s.comm ? '' : '<div class="small">You: ' + x.rec + ', ' + x.finish + '</div>') + '</div></div></div>'; }).join('') : '<div class="dim">No seasons finished yet.</div>';
       if (s.lastDraft) h += '<div class="card"><div class="lbl">' + s.lastDraft.year + ' DRAFT: FIRST ROUND</div>' + s.lastDraft.log.slice(0, 32).map(function (x) { var q = L.player(x.p); return '<div class="lrow"' + (q ? ' data-a="player" data-id="' + q.id + '"' : '') + '><span class="sn2">' + x.n + '</span>' + UI.logo(x.t, 18) + '<span class="ln">' + (q ? U.esc(q.n) + ' <span class="dim">' + q.pos + '</span>' : 'retired') + '</span></div>'; }).join('') + '</div>';
     } else if (sub === 'moves') {
-      h += s.tradeLog.length ? s.tradeLog.slice(0, 60).map(function (x) { return '<div class="news">' + x.season + ' ' + U.esc(x.d || '') + ': ' + U.esc(x.txt) + '</div>'; }).join('') : '<div class="dim">No trades yet.</div>';
+      h += s.tradeLog.length ? s.tradeLog.slice(0, 60).map(function (x) { return '<div class="news">' + x.season + ' ' + U.esc(x.d || '') + ': ' + U.esc(x.txt) + (x.veto ? ' <b class="neg">VETOED</b>' : s.comm && Trade.canVeto(x) ? ' <button class="btn sm red" data-a="cveto" data-id="' + x.id + '">VETO</button>' : '') + '</div>'; }).join('') : '<div class="dim">No trades yet.</div>';
     }
     return h;
   };
@@ -313,7 +315,8 @@
   V.team = function (p) {
     var s = S(), t = L.team(p.id), R = L.ratings(p.id), bp = L.byPos(p.id);
     var h = '<button class="back" data-a="tab" data-v="league">BACK</button><div class="thead" style="--tc:' + t.c1 + '">' + UI.logo(p.id, 58) + '<div><h2>' + U.esc(L.teamName(p.id)) + '</h2><div class="dim">' + UI.rec(t) + ' &middot; ' + t.conf + ' ' + t.div + ' &middot; OVR ' + Math.round(R.ovr) + ' (OFF ' + Math.round(R.off) + ', DEF ' + Math.round(R.def) + ') &middot; ' + (t.strat === 'rebuild' ? 'Rebuilding' : 'Contending') + '</div></div></div>';
-    if (p.id !== s.user) h += '<div class="row"><button class="btn" data-a="compare" data-id="' + p.id + '">MATCHUP VS YOU</button>' + (Sim.tradeOpen() ? '<button class="btn gold" data-a="tradewith" data-id="' + p.id + '">TRADE WITH THEM</button>' : '') + '</div>';
+    if (s.comm) h += '<div class="row"><button class="btn gold" data-a="commteam" data-id="' + p.id + '">MANAGE THIS TEAM</button><button class="btn" data-a="ctradeteam" data-id="' + p.id + '">TRADE</button></div>';
+    else if (p.id !== s.user) h += '<div class="row"><button class="btn" data-a="compare" data-id="' + p.id + '">MATCHUP VS YOU</button>' + (Sim.tradeOpen() ? '<button class="btn gold" data-a="tradewith" data-id="' + p.id + '">TRADE WITH THEM</button>' : '') + '</div>';
     h += '<div class="row"><button class="btn" data-a="sbsend" data-id="' + p.id + '">SEND TO SCOREBOARD</button></div>';
     h += '<div class="card">' + UI.capBar(p.id) + '</div>';
     L.ALLPOS.forEach(function (pos) {
@@ -338,7 +341,7 @@
     var ids = L.teamIds().filter(function (id) { return id !== a; }).sort(function (x, y) { return L.teamName(x).localeCompare(L.teamName(y)); });
     if (!b) { var m = Sim.userGame(); if (m) b = m[0] === a ? m[1] : m[0]; var pg = Sim.userPlayoffGame && Sim.userPlayoffGame(); if (!b && pg) b = pg.h === a ? pg.a : pg.h; }
     if (!b) b = ids[0];
-    var h = '<button class="back" data-a="tab" data-v="home">BACK</button><h2>MATCHUP</h2><div class="tpart">' + UI.logo(b, 36) + '<select data-ch="cmpteam">' + ids.map(function (id) { return '<option value="' + id + '"' + (id === b ? ' selected' : '') + '>' + U.esc(L.teamName(id)) + '</option>'; }).join('') + '</select></div>';
+    var h = '<button class="back" data-a="tab" data-v="home">BACK</button><h2>MATCHUP</h2>' + (s.comm ? UI.commPick() : '') + '<div class="tpart">' + UI.logo(b, 36) + '<select data-ch="cmpteam">' + ids.map(function (id) { return '<option value="' + id + '"' + (id === b ? ' selected' : '') + '>' + U.esc(L.teamName(id)) + '</option>'; }).join('') + '</select></div>';
     var ta = L.team(a), tb = L.team(b), RA = L.ratings(a), RB = L.ratings(b), SA = L.starters(a), SB = L.starters(b);
     h += '<div class="chead"><div>' + UI.logo(a, 46) + '<b>' + U.esc(L.shortName(a)) + '</b><span>' + UI.rec(ta) + '</span></div><div class="cvs">VS</div><div>' + UI.logo(b, 46) + '<b>' + U.esc(L.shortName(b)) + '</b><span>' + UI.rec(tb) + '</span></div></div>';
     var gp = function (t) { return t.w + t.l + t.t; };

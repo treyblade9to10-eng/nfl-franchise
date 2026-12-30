@@ -70,7 +70,7 @@ var Sim = (function () {
     for (var k in s.players) s.players[k].st = L.blankStats();
     s.weekLabel = 'Week 1';
   }
-  function tradeOpen() { var s = S(); return s.phase === 'regular' ? s.week < s.deadline : s.phase === 'draft' || s.phase === 'resign' || s.phase === 'fa' || s.phase === 'pre'; }
+  function tradeOpen() { var s = S(); if (s.comm && (s.phase === 'playoffs' || (s.phase === 'regular' && s.rules && !s.rules.deadline))) return true; return s.phase === 'regular' ? s.week < s.deadline : s.phase === 'draft' || s.phase === 'resign' || s.phase === 'fa' || s.phase === 'pre'; }
 
   // ---------- quick game sim ----------
   function rnd2(a, b) { return a + U.rnd() * (b - a); }
@@ -324,7 +324,7 @@ var Sim = (function () {
     }
     [th, ta].forEach(function (t) { if (t.last.length > 6) t.last.shift(); });
     var gpl = applyBox(g, false);
-    var mine = g.h === s.user || g.a === s.user || (L.ctrl().length <= 6 && (L.isUser(g.h) || L.isUser(g.a)));
+    var mine = s.comm || g.h === s.user || g.a === s.user || (L.ctrl().length <= 6 && (L.isUser(g.h) || L.isUser(g.a)));
     var cg = compact(g, wk, mine);
     if (mine && gpl) { cg.gp = gpl.gp; cg.gs = gpl.gs; } // who played/started (so the game can be taken back)
     s.games.push(cg);
@@ -364,7 +364,7 @@ var Sim = (function () {
     return c;
   }
   function injuries(g) {
-    var s = S();
+    var s = S(); if (s.comm && s.rules && !s.rules.injuries) return;
     [g.h, g.a].forEach(function (tid) {
       var st = L.starters(tid);
       Object.keys(st).forEach(function (pos) {
@@ -380,7 +380,7 @@ var Sim = (function () {
       });
     });
   }
-  function heal() { var P = S().players; for (var k in P) if (P[k].inj > 0) P[k].inj--; }
+  function heal() { var P = S().players; for (var k in P) if (P[k].inj > 0) { P[k].inj--; if (!P[k].inj && P[k].susp) delete P[k].susp; } }
 
   // ---------- weeks ----------
   // games already recorded this week (so a team you control can play its game while your other teams wait)
@@ -391,6 +391,11 @@ var Sim = (function () {
   function makeups(tid) { var s = S(); return (s.makeup || []).filter(function (x) { return x.y === s.season && (!tid || x.h === tid || x.a === tid); }); }
   function userGame() {
     var s = S(); if (s.phase !== 'regular') return null;
+    if (s.comm) { // commissioner: the game he picked
+      var c = s.cg; if (!c) return null;
+      if (c.mk) { var mg = makeups().filter(function (x) { return x.h === c.h && x.a === c.a && x.w === c.mk; })[0]; if (!mg) return null; var mr = [mg.h, mg.a]; mr.mk = mg.w; return mr; }
+      return (s.sched[s.week] || []).filter(function (m) { return m[0] === c.h && m[1] === c.a && !isDone(m); })[0] || null;
+    }
     var mk = makeups(s.user)[0]; if (mk) { var r = [mk.h, mk.a]; r.mk = mk.w; return r; }
     if (!s.sched[s.week]) return null;
     return s.sched[s.week].filter(function (m) { return (m[0] === s.user || m[1] === s.user) && !isDone(m); })[0] || null;
@@ -411,8 +416,16 @@ var Sim = (function () {
     });
     endWeek();
   }
+  // commissioner saves keep every box score for two weeks, then only the ones you played or typed in
+  function slim() {
+    var s = S(); s.games.forEach(function (g) {
+      if (g.po || g.w > s.week - 1) return;
+      delete g.pbp; if (!g.live && !g.set && !g.fx) { delete g.box; delete g.tm; delete g.gp; delete g.gs; }
+    });
+  }
+  function weekLeft() { var s = S(); return (s.sched[s.week] || []).filter(function (m) { return !isDone(m); }); }
   function endWeek() {
-    var s = S();
+    var s = S(); if (s.comm) slim();
     heal();
     s.week++;
     s.weekLabel = 'Week ' + (s.week + 1);
@@ -425,11 +438,12 @@ var Sim = (function () {
   // Your other teams' games are NOT simmed: the week only ends once every team you control has played
   // (or you tap SIM WEEK). Returns the next team of yours still waiting, if any.
   function finishUserGame(g) {
-    var s = S(); g.live = g.live || false; g.by = s.user;
-    var mk = (s.makeup || []).filter(function (x) { return x.y === s.season && x.h === g.h && x.a === g.a; })[0];
+    var s = S(); g.live = g.live || false; if (!s.comm) g.by = s.user;
+    var mk = (s.makeup || []).filter(function (x) { return x.y === s.season && x.h === g.h && x.a === g.a && (!s.comm || (s.cg && s.cg.mk === x.w)); })[0];
     if (mk) { s.makeup.splice(s.makeup.indexOf(mk), 1); g.mk = true; record(g, mk.w); s.lastG = s.games.length - 1; return null; }
     record(g, s.week + 1); s.lastG = s.games.length - 1;
     wkDone()[gkey([g.h, g.a])] = 1;
+    if (s.comm) return null; // the commissioner decides when the week is over
     var left = pendingCtrl();
     if (left.length) { L.focus(left[0]); return left[0]; }
     var wk = s.sched[s.week] || [];
@@ -443,7 +457,7 @@ var Sim = (function () {
   function poGameOf(g) { var po = S().po; return po && po.games.filter(function (x) { return x.done && x.r === po.r && x.h === g.h && x.a === g.a; })[0]; }
   function canUndo(i) {
     var s = S(), g = s.games[i];
-    if (!g || i < 0 || !(L.isUser(g.h) || L.isUser(g.a))) return false;
+    if (!g || i < 0 || !(s.comm ? g.box : L.isUser(g.h) || L.isUser(g.a))) return false;
     if (g.po) return s.phase === 'playoffs' && !!poGameOf(g);
     return s.phase === 'regular';
   }
@@ -522,7 +536,7 @@ var Sim = (function () {
     s.po = { r: 0, seeds: { AFC: seeds('AFC').slice(0, 7).map(function (t) { return t.id; }), NFC: seeds('NFC').slice(0, 7).map(function (t) { return t.id; }) }, games: [], champ: null };
     s.po.alive = { AFC: s.po.seeds.AFC.slice(), NFC: s.po.seeds.NFC.slice() };
     var me = s.po.seeds[L.team(s.user).conf].indexOf(s.user);
-    L.news('Regular season over. ' + (me >= 0 ? 'You made the playoffs as the ' + U.ord(me + 1) + ' seed!' : 'You missed the playoffs.'), me >= 0 ? 'you big' : 'big');
+    L.news(s.comm ? 'Regular season over. The playoff field is set.' : 'Regular season over. ' + (me >= 0 ? 'You made the playoffs as the ' + U.ord(me + 1) + ' seed!' : 'You missed the playoffs.'), !s.comm && me >= 0 ? 'you big' : 'big');
     makeRound();
   }
   function seedOf(conf, id) { return S().po.seeds[conf].indexOf(id) + 1; }
@@ -541,11 +555,11 @@ var Sim = (function () {
     });
   }
   function roundGames() { var po = S().po; return po ? po.games.filter(function (g) { return g.r === po.r; }) : []; }
-  function userPlayoffGame() { var s = S(); return roundGames().filter(function (g) { return !g.done && (g.h === s.user || g.a === s.user); })[0] || null; }
+  function userPlayoffGame() { var s = S(); return roundGames().filter(function (g) { return !g.done && (s.comm ? s.cg && g.h === s.cg.h && g.a === s.cg.a : g.h === s.user || g.a === s.user); })[0] || null; }
   function finishPlayoffGame(pg, g) {
     pg.done = true; pg.hs = g.hs; pg.as = g.as; pg.ot = g.ot; pg.live = g.live; pg.set = g.set;
     var gpl = applyBox(g, true);
-    var s = S(), mine = g.h === s.user || g.a === s.user || (L.ctrl().length <= 6 && (L.isUser(g.h) || L.isUser(g.a)));
+    var s = S(), mine = s.comm || g.h === s.user || g.a === s.user || (L.ctrl().length <= 6 && (L.isUser(g.h) || L.isUser(g.a)));
     var c = compact(g, 'PO', mine); c.po = RNAME[pg.r]; c.r = pg.r; if (mine && gpl) { c.gp = gpl.gp; c.gs = gpl.gs; } s.games.push(c);
     var loser = g.hs > g.as ? g.a : g.h;
     ['AFC', 'NFC'].forEach(function (cf) { var i = s.po.alive[cf].indexOf(loser); if (i >= 0) s.po.alive[cf].splice(i, 1); });
@@ -618,6 +632,6 @@ var Sim = (function () {
   }
   function roman(n) { var v = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1], r = ['M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I'], o = ''; for (var i = 0; i < v.length; i++) while (n >= v[i]) { o += r[i]; n -= v[i]; } return o; }
 
-  return { pendingCtrl: pendingCtrl, myWeekGame: myWeekGame, isDone: isDone, makeups: makeups, canUndo: canUndo, undoGame: undoGame, giveStats: giveStats, driveOut: driveOut, makeSchedule: makeSchedule, newSeason: newSeason, tradeOpen: tradeOpen, play: play, splitScore: splitScore, record: record, simWeek: simWeek, finishUserGame: finishUserGame, userGame: userGame,
+  return { weekLeft: weekLeft, pendingCtrl: pendingCtrl, myWeekGame: myWeekGame, isDone: isDone, makeups: makeups, canUndo: canUndo, undoGame: undoGame, giveStats: giveStats, driveOut: driveOut, makeSchedule: makeSchedule, newSeason: newSeason, tradeOpen: tradeOpen, play: play, splitScore: splitScore, record: record, simWeek: simWeek, finishUserGame: finishUserGame, userGame: userGame,
     wp: wp, standings: standings, divisions: divisions, seeds: seeds, RNAME: RNAME, roundGames: roundGames, userPlayoffGame: userPlayoffGame, finishPlayoffGame: finishPlayoffGame, simRoundRest: simRoundRest, advanceRound: advanceRound, seedOf: seedOf, roman: roman, lineup: lineup, endWeek: endWeek };
 })();

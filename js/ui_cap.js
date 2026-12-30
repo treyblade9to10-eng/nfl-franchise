@@ -130,7 +130,7 @@
   A.setscore = function (d) {
     if (!matchup(d.k)) return;
     UI.st.fx = { k: d.k, rows: [], hs: '', as: '' };
-    var cust = L.roster(S().user).filter(function (p) { return p.cust && fieldsFor(p.pos); });
+    var cm = matchup(d.k), cust = (S().comm ? L.roster(cm[0]).concat(L.roster(cm[1])) : L.roster(S().user)).filter(function (p) { return p.cust && fieldsFor(p.pos); });
     cust.slice(0, 2).forEach(function (p) { UI.st.fx.rows.push({ id: p.id, v: {} }); });
     drawFx();
   };

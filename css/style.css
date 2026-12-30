@@ -663,3 +663,39 @@ button, .btn { clip-path: none; border-radius: 9px; letter-spacing: .06em; font-
 .cpphb label.btn { cursor: pointer; }
 .face img { object-fit: cover; }
 .face img.own { width: 100%; height: 100%; left: 0; bottom: 0; object-fit: cover; }
+
+/* v2.3 commissioner mode */
+.mode.commish { background: linear-gradient(115deg, #12357e, #111a15 75%); }
+.newt { font-size: 11px; letter-spacing: .12em; padding: 2px 7px; border-radius: 5px; background: var(--gold); color: #fff; vertical-align: middle; }
+.cpick { margin: 4px 0 12px; }
+.chead2 { display: flex; align-items: flex-end; justify-content: space-between; }
+.chead2 h2 { margin: 4px 0 0; }
+.cprog { height: 6px; border-radius: 3px; background: #070b09; margin: 8px 0 12px; overflow: hidden; } .cprog i { display: block; height: 100%; background: var(--green); }
+.cgame { border: 1px solid var(--line); border-radius: 14px; background: #111a15; padding: 10px; margin: 8px 0; min-width: 0; }
+.cgame.big { background: linear-gradient(120deg, #12357e88, #111a15 70%); border-color: #ffffff2e; }
+.cgame .ngl { font-family: var(--hd); font-weight: 800; font-size: 13px; letter-spacing: .14em; color: #8fb0ff; margin-bottom: 6px; }
+.cgm { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.cgm > i { font-style: normal; font-family: var(--hd); font-weight: 800; color: var(--dim); }
+.cgt { display: flex; align-items: center; gap: 8px; min-width: 0; } .cgt > div { min-width: 0; }
+.cgt b { display: block; font-family: var(--hd); font-weight: 800; font-size: 18px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cgt span { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.cgame .g3 { margin: 10px 0 0; }
+.cfin { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid var(--line); cursor: pointer; } .cfin.up { cursor: default; }
+.cft { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; color: var(--dim); } .cft b { margin-left: auto; font-family: var(--hd); font-size: 18px; }
+.cft.w, .cfin.up .cft { color: var(--text); }
+.cbye { margin: 10px 4px; }
+.csides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.cside { clip-path: none; border-radius: 14px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; background: linear-gradient(180deg, var(--tc), #111a15 120%); border: 1px solid #ffffff2e; color: #fff; }
+.cside b { font-size: 16px; line-height: 1.1; } .cside span { font-family: var(--bd); font-weight: 500; font-size: 12px; letter-spacing: 0; text-transform: none; opacity: .85; }
+.cwk { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; } .cwk b { font-family: var(--hd); font-weight: 800; font-size: 20px; }
+.ctw { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; } .ctw .tpart, .ctw select { min-width: 0; } .ctw select { width: 100%; }
+.cmeter { display: flex; align-items: center; gap: 10px; margin: 8px 0; } .cmeter > div { flex: 1; min-width: 0; } .cmeter .mlbl { margin: 0; text-align: left; } .cmeter .meter { margin: 4px 0 0; height: 8px; border-radius: 4px; }
+.cpct { font-family: var(--hd); font-weight: 800; font-size: 18px; width: 48px; text-align: right; }
+.tline2.two { grid-template-columns: 1fr 1fr; }
+.news.cvt { display: flex; align-items: center; gap: 10px; } .news.cvt > span { flex: 1; }
+.crule { clip-path: none; width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: none; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.crule:last-child { border-bottom: 0; } .crule > span { flex: 1; } .crule b { display: block; } .crule small { display: block; font-family: var(--bd); font-weight: 500; font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--dim); }
+.crule i { flex: none; width: 46px; height: 26px; border-radius: 13px; background: #33403a; position: relative; } .crule i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.crule.on i { background: var(--gold); } .crule.on i::after { transform: translateX(20px); }
+@media (min-width: 620px) { .cgrid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; } }
+.card > .small + .btn.big { margin-top: 12px; }
